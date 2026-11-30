@@ -4,22 +4,40 @@
     "scripts/**/*.js",
     "tests/**/*.test.js"
   ],
-  "project": ["src/**/*.js", "scripts/**/*.js"],
+  "project": [
+    "src/**/*.js",
+    "scripts/**/*.js"
+  ],
   "ignore": [
-    "scripts/benchmark/*.js",
-    "scripts/memory/profile-*.js"
+    "scripts/benchmark/*.js"
   ],
   "ignoreFiles": [
     "src/routes/medicaments/disabled.js"
   ],
   "ignoreIssues": {
-    "src/models/bdpm/index.js": ["exports"],
-    "src/models/bdpm/records.js": ["exports"],
-    "src/models/bdpm/constants.js": ["exports"],
-    "src/models/vet/index.js": ["exports"],
-    "src/models/vet/records.js": ["exports"],
-    "src/models/recordJson.js": ["exports"],
-    "src/models/tempsAttente.js": ["exports"],
-    "src/utils/vetXmlParser.js": ["exports"]
+    "src/models/bdpm/index.js": [
+      "exports"
+    ],
+    "src/models/bdpm/records.js": [
+      "exports"
+    ],
+    "src/models/bdpm/constants.js": [
+      "exports"
+    ],
+    "src/models/vet/index.js": [
+      "exports"
+    ],
+    "src/models/vet/records.js": [
+      "exports"
+    ],
+    "src/models/recordJson.js": [
+      "exports"
+    ],
+    "src/models/tempsAttente.js": [
+      "exports"
+    ],
+    "src/utils/vetXmlParser.js": [
+      "exports"
+    ]
   }
 }

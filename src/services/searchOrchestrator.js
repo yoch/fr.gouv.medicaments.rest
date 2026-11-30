@@ -27,22 +27,34 @@ const {
   rerankWithStructuredCriteria
 } = require('../utils/structuredSearchCriteria');
 
+const META_DESCRIPTOR_CACHE = Object.create(null);
+
+function getMatchMetaDescriptor(quality, via) {
+  const cacheKey = `${quality}|${via}`;
+  let desc = META_DESCRIPTOR_CACHE[cacheKey];
+  if (!desc) {
+    desc = Object.freeze({ quality, via });
+    META_DESCRIPTOR_CACHE[cacheKey] = desc;
+  }
+  return desc;
+}
+
 function recordMatchMeta(metaByKey, key, item, via) {
   if (!key) return;
-  const candidate = { quality: item.match_quality, via };
+  const quality = item.match_quality;
   const previous = metaByKey[key];
   if (!previous) {
-    metaByKey[key] = candidate;
+    metaByKey[key] = getMatchMetaDescriptor(quality, via);
     return;
   }
-  const rankNew = MATCH_QUALITY_RANK[candidate.quality] || 0;
+  const rankNew = MATCH_QUALITY_RANK[quality] || 0;
   const rankOld = MATCH_QUALITY_RANK[previous.quality] || 0;
   if (rankNew > rankOld) {
-    metaByKey[key] = candidate;
+    metaByKey[key] = getMatchMetaDescriptor(quality, via);
     return;
   }
   if (rankNew === rankOld && MATCH_VIA_RANK[via] > MATCH_VIA_RANK[previous.via]) {
-    metaByKey[key] = candidate;
+    metaByKey[key] = getMatchMetaDescriptor(quality, via);
   }
 }
 
@@ -68,8 +80,8 @@ function normalizeSource(source) {
  * Retourne `{ qualityByKey, metaByKey }` — l'appelant matérialise les résultats.
  */
 function mergeSearchHits({ keyField, searches, onExactKey }) {
-  const qualityByKey = {};
-  const metaByKey = {};
+  const qualityByKey = Object.create(null);
+  const metaByKey = Object.create(null);
 
   for (const { items, via } of searches) {
     for (const item of items) {

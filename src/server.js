@@ -195,7 +195,26 @@ async function startServerOnce() {
 }
 
 if (require.main === module) {
-  startServer();
+  startServer().then((handle) => {
+    if (!handle?.stop) return;
+    let shuttingDown = false;
+    const shutdown = (signal) => {
+      if (shuttingDown) return;
+      shuttingDown = true;
+      console.log(`Signal ${signal} reçu — arrêt propre du serveur...`);
+      const failsafe = setTimeout(() => process.exit(1), 10000);
+      failsafe.unref?.();
+      handle.stop().then(
+        () => process.exit(0),
+        (err) => {
+          console.error('Erreur lors de l\'arrêt du serveur:', err?.message || err);
+          process.exit(1);
+        }
+      );
+    };
+    process.once('SIGTERM', () => shutdown('SIGTERM'));
+    process.once('SIGINT', () => shutdown('SIGINT'));
+  });
 }
 
 module.exports = {

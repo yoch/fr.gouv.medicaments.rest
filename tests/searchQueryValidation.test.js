@@ -27,3 +27,20 @@ test.each(['/api/medicaments/search', '/api/medicaments/specialites', '/api/vete
   const boundary = await request(app).get(url).query({ q: 'a'.repeat(512) });
   expect(boundary.status).toBe(200);
 });
+
+test('rejette le paramètre mode répété (tableau)', () => {
+  const { validateSearchQuery } = require('../src/utils/validateSearchQuery');
+  let status = null;
+  let body = null;
+  const res = {
+    status(code) { status = code; return this; },
+    json(payload) { body = payload; return this; }
+  };
+  let nextCalled = false;
+  validateSearchQuery({ query: { q: 'doliprane', mode: ['legacy', 'concepts'] } }, res, () => {
+    nextCalled = true;
+  });
+  expect(nextCalled).toBe(false);
+  expect(status).toBe(400);
+  expect(body.error).toMatch(/mode/);
+});

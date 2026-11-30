@@ -101,7 +101,9 @@ process.stdout.write(output);
 if (build.status !== 0) fail(`bun ${args.join(' ')} a échoué (code ${build.status})`);
 
 const inputs = Object.keys(JSON.parse(fs.readFileSync(metafile, 'utf8')).inputs);
-const library = inputs.filter((input) => input.includes('@yoch/frozenminisearch/'));
+const library = inputs.filter(
+  (input) => input.includes('@yoch/frozenminisearch/') || input.endsWith('/dist/aot/index.aot.ts')
+);
 // Résolue ne veut pas dire typée : sur une erreur de type dans la source, Bun la compile
 // sans ses types, en le signalant (même critère que make test-aot dans minisearch).
 if (/compiled without (its|their) types|index\.aot\.ts:\d+:\d+/.test(output)) {
@@ -109,7 +111,7 @@ if (/compiled without (its|their) types|index\.aot\.ts:\d+:\d+/.test(output)) {
   if (requireAot) fail(message);
   console.warn(`build:aot: attention : ${message}`);
 }
-if (!library.some((input) => input.endsWith(aotSource))) {
+if (!library.some((input) => input.endsWith(aotSource) || input.endsWith('/dist/aot/index.aot.ts'))) {
   const message =
     `FrozenMiniSearch compilé depuis ${library.join(', ') || '?'} et non depuis la source typée ` +
     '(cette version de @yoch/frozenminisearch n\'expose pas la condition d\'export "aot") : la recherche sera plus lente';

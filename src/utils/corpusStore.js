@@ -58,6 +58,20 @@ function buildKeyIndex(corpus, keyName, { unique = false } = {}) {
   return map;
 }
 
+function fillIndexDocument(doc, instance, rowIndex, fields) {
+  doc.id = rowIndex;
+  for (let i = 0; i < fields.length; i++) {
+    const field = fields[i];
+    const value = instance[field];
+    if (value == null || value === '' || (Array.isArray(value) && value.length === 0)) {
+      doc[field] = undefined;
+      continue;
+    }
+    doc[field] = value;
+  }
+  return doc;
+}
+
 function buildIndexDocument(instance, rowIndex, fields) {
   const doc = { id: rowIndex };
   for (let i = 0; i < fields.length; i++) {
@@ -82,5 +96,6 @@ module.exports = {
   materializeIndices,
   appendToKeyList,
   buildKeyIndex,
-  buildIndexDocument
+  buildIndexDocument,
+  fillIndexDocument
 };

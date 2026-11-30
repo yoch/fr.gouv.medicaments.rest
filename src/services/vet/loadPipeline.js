@@ -21,7 +21,7 @@ const {
   push,
   rowCount,
   buildKeyIndex,
-  buildIndexDocument
+  fillIndexDocument
 } = require('../../utils/corpusStore');
 const { miniSearchIndexConfig } = require('../../utils/miniSearchIndexConfig');
 const { MedicamentVet, CompositionVet, PresentationVet } = require('../../models/vet');
@@ -381,7 +381,7 @@ async function loadVetDataGeneration() {
   loadMemoryMark('vet_index_medicaments_start');
   searchIndexes.medicaments = buildFrozenIndexFromRows(
     corpus.medicaments,
-    (item, rowIndex) => buildIndexDocument(item, rowIndex, medicamentFields),
+    ((scratch) => (item, rowIndex) => fillIndexDocument(scratch, item, rowIndex, medicamentFields))({ id: 0 }),
     miniSearchIndexConfig(medicamentFields, VET_INDEX_SPECS.medicaments.boost)
   );
   loadMemoryMark('vet_index_medicaments_done');
@@ -390,7 +390,7 @@ async function loadVetDataGeneration() {
   loadMemoryMark('vet_index_compositions_start');
   searchIndexes.compositions = buildFrozenIndexFromRows(
     corpus.compositions,
-    (item, rowIndex) => buildIndexDocument(item, rowIndex, compositionFields),
+    ((scratch) => (item, rowIndex) => fillIndexDocument(scratch, item, rowIndex, compositionFields))({ id: 0 }),
     miniSearchIndexConfig(compositionFields, VET_INDEX_SPECS.compositions.boost)
   );
   loadMemoryMark('vet_index_compositions_done');

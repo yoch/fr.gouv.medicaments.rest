@@ -64,7 +64,7 @@ async function ensure7zipExecutable() {
 async function extractArchive(archivePath, destDir) {
   const bin = await ensure7zipExecutable();
   await fs.ensureDir(destDir);
-  await execFileAsync(bin, ['x', '-y', `-o${destDir}`, archivePath]);
+  await execFileAsync(bin, ['x', '-y', `-o${destDir}`, archivePath], { timeout: 5 * 60 * 1000, maxBuffer: 16 * 1024 * 1024 });
 }
 
 async function processRemoteFile({ filename, url, metadata, extract = false }) {
