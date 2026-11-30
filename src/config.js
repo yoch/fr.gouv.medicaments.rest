@@ -24,6 +24,15 @@ function parseBoolFlag(raw, defaultValue) {
   return defaultValue;
 }
 
+function parseTrustProxy(raw) {
+  if (raw == null || raw === '') return false;
+  const trimmed = String(raw).trim();
+  if (trimmed === 'false' || trimmed === '0') return false;
+  if (trimmed === 'true') return true;
+  if (/^\d+$/.test(trimmed)) return parseInt(trimmed, 10);
+  return trimmed;
+}
+
 function parseReloadStrategy(raw) {
   const value = String(raw || 'in-process').toLowerCase();
   const accepted = new Set(['in-process', 'restart', 'exit']);
@@ -61,6 +70,7 @@ const config = Object.freeze({
   // Serveur
   port: parseInt(process.env.PORT, 10) || 3000,
   nodeEnv: process.env.NODE_ENV || 'development',
+  trustProxy: parseTrustProxy(process.env.TRUST_PROXY),
 
   // Cycle de vie / rechargement
   reloadStrategy: parseReloadStrategy(process.env.RELOAD_STRATEGY),

@@ -7,8 +7,10 @@ const { parseListPaging } = require('./corpusPaging');
 // automatique quand un loader remplace son instance FrozenMiniSearch au rechargement.
 const pageSearchCache = new WeakMap();
 
+const EMPTY_CODE_VALUES = Object.freeze([]);
+
 function collectCodeValues(row, codeFields) {
-  if (!codeFields || codeFields.length === 0) return [];
+  if (!codeFields || codeFields.length === 0) return EMPTY_CODE_VALUES;
   const values = [];
   for (const field of codeFields) {
     const value = row[field];

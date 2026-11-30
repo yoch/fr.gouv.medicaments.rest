@@ -2,7 +2,7 @@
 
 // Borne aussi l'allocation quadratique d'une recherche floue sur un seul terme.
 const MAX_SEARCH_QUERY_LENGTH = 512;
-const SCALAR_SEARCH_PARAMS = ['q', 'source', 'format', 'detail', 'dosage', 'forme', 'voie'];
+const SCALAR_SEARCH_PARAMS = ['q', 'source', 'format', 'detail', 'dosage', 'forme', 'voie', 'mode'];
 
 function validateSearchQuery(req, res, next) {
   for (const name of SCALAR_SEARCH_PARAMS) {

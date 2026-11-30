@@ -6,26 +6,39 @@
  * le garbage transient au chargement.
  *
  * V8 n'interne pas les strings heap issues d'I/O ; un pool explicite Map<string,string>
- * est l'approche idiomatique (O(1), dédup par référence). Le pool conserve une seule
- * référence par valeur distincte ; les copies deviennent garbage et sont collectées.
+ * est l'approche idiomatique (O(1), dédup par référence). Le pool est utilisé
+ * pendant la phase de chargement (`withInternPool`), puis sa Map est libérée
+ * dès la fin du chargement : les enregistrements du corpus conservent les
+ * références directes aux chaînes dédupliquées, sans retenir la table de hachage
+ * du pool (~2-3 Mo) en mémoire résidente.
  */
 
 const { AsyncLocalStorage } = require('node:async_hooks');
 const activePool = new AsyncLocalStorage();
 const defaultPool = new Map();
 const domainPools = new Map();
+const domainPoolSizes = new Map();
 
-/** Une génération par domaine : remplacer BDPM ne vide pas le pool vétérinaire. */
+/** Une génération par domaine : libère la Map dès la fin du chargement en gardant son compteur. */
 function withInternPool(domain, load) {
   const pool = new Map();
   domainPools.set(domain, pool);
+  domainPoolSizes.delete(domain);
   return activePool.run(pool, async () => {
     try {
-      return await load();
+      const result = await load();
+      if (domainPools.get(domain) === pool) {
+        domainPoolSizes.set(domain, pool.size);
+      }
+      return result;
     } catch (error) {
+      if (domainPools.get(domain) === pool) {
+        domainPoolSizes.delete(domain);
+      }
+      throw error;
+    } finally {
       if (domainPools.get(domain) === pool) domainPools.delete(domain);
       pool.clear();
-      throw error;
     }
   });
 }
@@ -44,10 +57,11 @@ function intern(s) {
   return s;
 }
 
-/** Taille courante du pool (nb de valeurs distinctes). */
+/** Taille courante du pool (nb de valeurs distinctes internées par domaine actif ou chargé). */
 function internPoolSize() {
   let size = defaultPool.size;
   for (const pool of domainPools.values()) size += pool.size;
+  for (const count of domainPoolSizes.values()) size += count;
   return size;
 }
 
@@ -56,6 +70,7 @@ function clearInternPool() {
   defaultPool.clear();
   for (const pool of domainPools.values()) pool.clear();
   domainPools.clear();
+  domainPoolSizes.clear();
 }
 
 module.exports = {

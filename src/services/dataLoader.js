@@ -37,6 +37,7 @@ const {
   materializeIndices,
   buildKeyIndex,
   buildIndexDocument,
+  fillIndexDocument,
   appendToKeyList
 } = require('../utils/corpusStore');
 const { FROM_CSV, bdpmExtraitUrl, Substance } = require('../models/bdpm');
@@ -91,11 +92,13 @@ async function loadParseAndIndex(type, filename, fields, boost = null) {
   }
 
   async function* documents(records) {
+    const scratchDoc = { id: 0 };
     let rowIndex = 0;
     for await (const record of records) {
       for (const key in record) record[key] = cleanText(record[key]);
-      push(rows, fromCsv(record));
-      yield buildIndexDocument(rows[rowIndex], rowIndex, fields);
+      const inst = fromCsv(record);
+      push(rows, inst);
+      yield fillIndexDocument(scratchDoc, inst, rowIndex, fields);
       rowIndex++;
     }
   }
@@ -111,9 +114,10 @@ async function indexInMemoryCorpus(type, fields, boost = null) {
   console.log(`Indexation de ${type}...`);
   const rows = corpus[type];
   const options = miniSearchIndexConfig(fields, boost);
+  const scratchDoc = { id: 0 };
   searchIndexes[type] = buildFrozenIndexFromRows(
     rows,
-    (item, rowIndex) => buildIndexDocument(item, rowIndex, fields),
+    (item, rowIndex) => fillIndexDocument(scratchDoc, item, rowIndex, fields),
     options
   );
 }

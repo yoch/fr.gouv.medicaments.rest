@@ -1,7 +1,7 @@
 const fs = require('fs-extra');
 const path = require('path');
 const os = require('os');
-const { exec } = require('child_process');
+const { execFile } = require('child_process');
 const { promisify } = require('util');
 const { shouldRecheckFile } = require('../utils/remoteFileProbe');
 const { describeError } = require('../utils/httpErrors');
@@ -16,7 +16,8 @@ const {
   remoteUnchanged
 } = require('./download/syncHelpers');
 
-const execAsync = promisify(exec);
+const execFileAsync = promisify(execFile);
+const SAFE_ENCODING_RE = /^[A-Za-z0-9._-]+$/;
 
 const DATA_DIR = config.dataDir;
 const META_FILE = path.join(DATA_DIR, 'meta.json');
@@ -67,7 +68,11 @@ function bdpmFilesToSync() {
 
 async function checkAndConvertToUTF8(filepath) {
   try {
-    const { stdout } = await execAsync(`file -b --mime-encoding "${filepath}"`);
+    const { stdout } = await execFileAsync(
+      'file',
+      ['-b', '--mime-encoding', filepath],
+      { timeout: 30000 }
+    );
     const encoding = stdout.trim();
 
     if (encoding !== 'utf-8' && encoding !== 'us-ascii') {
@@ -75,18 +80,30 @@ async function checkAndConvertToUTF8(filepath) {
 
       const tempFile = filepath + '.tmp';
       let sourceEncoding = encoding;
-      if (encoding === 'unknown-8bit' || encoding === 'binary') {
+      if (
+        encoding === 'unknown-8bit' ||
+        encoding === 'binary' ||
+        !SAFE_ENCODING_RE.test(encoding)
+      ) {
         sourceEncoding = 'ISO-8859-1';
       }
 
       try {
-        await execAsync(`iconv -f ${sourceEncoding} -t UTF-8 "${filepath}" > "${tempFile}"`);
+        await execFileAsync(
+          'iconv',
+          ['-f', sourceEncoding, '-t', 'UTF-8', '-o', tempFile, filepath],
+          { timeout: 120000 }
+        );
         await fs.move(tempFile, filepath, { overwrite: true });
         console.log(`  ✓ Conversion réussie`);
       } catch (convError) {
         console.log(`  → Tentative avec encodage windows-1252...`);
         try {
-          await execAsync(`iconv -f windows-1252 -t UTF-8 "${filepath}" > "${tempFile}"`);
+          await execFileAsync(
+            'iconv',
+            ['-f', 'windows-1252', '-t', 'UTF-8', '-o', tempFile, filepath],
+            { timeout: 120000 }
+          );
           await fs.move(tempFile, filepath, { overwrite: true });
           console.log(`  ✓ Conversion réussie avec windows-1252`);
         } catch (err2) {
