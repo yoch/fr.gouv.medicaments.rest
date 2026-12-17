@@ -14,6 +14,7 @@
  * fonctions de recherche (primaryField / idField).
  */
 
+const config = require('../config');
 const { presentationIndexFields, presentationIndexBoost } = require('../utils/corpusLightProfile');
 
 const BDPM_INDEX_SPECS = {
@@ -87,6 +88,12 @@ const BDPM_INDEX_SPECS = {
   }
 };
 
+// Même sélection et même politique de disponibilité au téléchargement et au chargement.
+const REQUIRED_BDPM_TYPES = ['specialites', 'presentations', 'compositions', 'generiques', 'conditions', 'ruptures'];
+const BDPM_FILE_TYPES = [...REQUIRED_BDPM_TYPES];
+if (config.loadHasAvis) BDPM_FILE_TYPES.push('avis_smr', 'avis_asmr');
+if (config.loadMitm) BDPM_FILE_TYPES.push('mitm');
+
 const VET_INDEX_SPECS = {
   medicaments: {
     fields: ['nom', 'num'],
@@ -102,4 +109,4 @@ const VET_INDEX_SPECS = {
   }
 };
 
-module.exports = { BDPM_INDEX_SPECS, VET_INDEX_SPECS };
+module.exports = { BDPM_INDEX_SPECS, VET_INDEX_SPECS, BDPM_FILE_TYPES, REQUIRED_BDPM_TYPES };

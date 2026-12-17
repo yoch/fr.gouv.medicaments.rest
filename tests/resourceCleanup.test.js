@@ -127,7 +127,7 @@ describe('fermeture des ressources', () => {
     jest.spyOn(require('@yoch/frozenminisearch'), 'createFrozenIndexBuilder')
       .mockReturnValue({ add() { throw new Error('index failed'); } });
     source.setEncoding('utf8');
-    source.write('60000000\tTest\n');
+    source.write('60000000\tTest\t\t\t\t\t\t\t\t\t\t\n');
     await expect(require('../src/services/dataLoader').loadData()).rejects.toThrow('index failed');
     expect(source.destroyed).toBe(true);
   });

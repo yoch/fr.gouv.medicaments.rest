@@ -12,6 +12,11 @@ et ce projet adhère au [Semantic Versioning](https://semver.org/lang/fr/).
 - Exécutable autonome compilé avec Bun `--compile --aot` (expérimental, le chemin Node ne change pas) : `npm run build:aot` produit `dist/medicaments-api` et `dist/7za`, `npm run smoke:aot` compare ses réponses à celles de `node src/server.js` sur les mêmes données. Déploiement par l'unité systemd `deploy/medicaments-api.service` (recommandé) ou par `ecosystem.aot.config.js` (PM2). Voir `docs/BUN_AOT.md`.
 - Variable d'environnement `SEVEN_ZIP_PATH` : binaire `7za` à utiliser pour extraire l'archive vétérinaire (défaut : celui de `7zip-bin` sous Node, celui posé à côté de l'exécutable compilé).
 
+### Corrigé
+
+- Le lien de la fiche MITM provient de la septième colonne du fichier officiel.
+- Les mises à jour BDPM invalides sont rejetées avant remplacement. L’API signale les fichiers concernés dans `GET /health` et conserve les données valides.
+
 ### Modifié
 
 - Le chargement BDPM lit les fichiers tabulés par blocs et indexe chaque ligne directement pour accélérer le démarrage.

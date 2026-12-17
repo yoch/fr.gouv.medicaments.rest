@@ -11,14 +11,13 @@
 const fs = require('fs');
 const path = require('path');
 const { createFrozenIndexBuilder, freezeFrozenIndexBuilder } = require('@yoch/frozenminisearch');
-const { streamBdpmTsv } = require('../utils/streamBdpmTsv');
+const { streamBdpmTsv, BdpmFormatError } = require('../utils/streamBdpmTsv');
 const { singleFlight } = require('../utils/singleFlight');
 const { withInternPool } = require('../utils/stringPool');
 const { buildFrozenIndexFromRows } = require('../utils/frozenMiniSearch');
 const { loadMemoryMark } = require('../utils/memorySampler');
 const { buildPagedResponse } = require('../utils/corpusPaging');
 const { miniSearchIndexConfig } = require('../utils/miniSearchIndexConfig');
-const { BDPM_SCHEMAS } = require('../utils/corpusSchemas');
 const {
   scoredSearch,
   searchKeyQualities,
@@ -27,7 +26,6 @@ const {
   rankAndMaterializeSearch
 } = require('../utils/corpusSearch');
 const {
-  clearCorpus,
   push,
   rowCount,
   materializeRange,
@@ -37,7 +35,7 @@ const {
   appendToKeyList
 } = require('../utils/corpusStore');
 const { FROM_CSV, bdpmExtraitUrl, Substance } = require('../models/bdpm');
-const { BDPM_INDEX_SPECS } = require('../search/indexSpecs');
+const { BDPM_INDEX_SPECS, BDPM_FILE_TYPES, REQUIRED_BDPM_TYPES } = require('../search/indexSpecs');
 const { normalizeAnsmUrl } = require('../utils/ansmUrl');
 const { cleanText } = require('../utils/textCleanup');
 const { buildDisponibiliteAlertId, parseBdpmDate } = require('../utils/disponibiliteQuery');
@@ -58,39 +56,17 @@ const LOAD_MITM = config.loadMitm;
  * Pipeline de chargement
  * ------------------------------------------------------------------ */
 
-async function loadParseAndIndex(type, filename, fields, boost = null) {
-  const filepath = path.join(DATA_DIR, filename);
-  console.log(`Chargement et indexation de ${type}...`);
-
-  const rows = corpus[type];
-  clearCorpus(rows);
+async function loadParseAndIndex(type) {
+  const { file, fields, boost } = BDPM_INDEX_SPECS[type];
+  const rows = [];
   const fromCsv = FROM_CSV[type];
-  const options = miniSearchIndexConfig(fields, boost);
-
-  if (!fs.existsSync(filepath)) {
-    console.warn(`Fichier ${filename} non trouvé`);
-    searchIndexes[type] = null;
-    return;
-  }
-
-  const builder = createFrozenIndexBuilder(options);
-  await streamBdpmTsv(filepath, BDPM_SCHEMAS[type], (record) => {
+  const builder = createFrozenIndexBuilder(miniSearchIndexConfig(fields, boost));
+  await streamBdpmTsv(path.join(DATA_DIR, file), type, (record) => {
     for (const key in record) record[key] = cleanText(record[key]);
     const rowIndex = push(rows, fromCsv(record));
     builder.add(buildIndexDocument(rows[rowIndex], rowIndex, fields));
   });
-  searchIndexes[type] = freezeFrozenIndexBuilder(builder);
-}
-
-async function indexInMemoryCorpus(type, fields, boost = null) {
-  console.log(`Indexation de ${type}...`);
-  const rows = corpus[type];
-  const options = miniSearchIndexConfig(fields, boost);
-  searchIndexes[type] = buildFrozenIndexFromRows(
-    rows,
-    (item, rowIndex) => buildIndexDocument(item, rowIndex, fields),
-    options
-  );
+  return { rows, index: freezeFrozenIndexBuilder(builder) };
 }
 
 function buildCisIndexes() {
@@ -120,59 +96,44 @@ function buildCisIndexes() {
   };
 }
 
-function clearLoadedData() {
-  onCorpusCleared('bdpm');
-  state.reset();
-  for (const type of Object.keys(corpus)) {
-    clearCorpus(corpus[type]);
-  }
-}
-
-async function loadOne(type, markLabel) {
-  const spec = BDPM_INDEX_SPECS[type];
-  await loadParseAndIndex(type, spec.file, spec.fields, spec.boost);
-  if (markLabel) loadMemoryMark(markLabel, { rows: rowCount(corpus[type]) });
-}
-
 const loadData = singleFlight(() => withInternPool('bdpm', loadDataGeneration));
 
 async function loadDataGeneration() {
-  const mainFilePath = path.join(DATA_DIR, 'CIS_bdpm.txt');
-  try {
-    const stats = fs.statSync(mainFilePath);
-    metadata.last_updated = stats.mtime.toISOString();
-  } catch {
-    metadata.last_updated = new Date().toISOString();
-  }
-
-  console.log('Chargement des données...');
-  clearLoadedData();
+  // Pendant un rechargement, les requêtes continuent à lire la génération valide.
+  const pending = {};
   loadMemoryMark('bdpm_start');
-
-  await loadOne('specialites', 'bdpm_after_specialites');
-  await loadOne('presentations', 'bdpm_after_presentations');
-  await loadOne('compositions', 'bdpm_after_compositions');
-
-  if (LOAD_HAS_AVIS) {
-    await loadOne('avis_smr', 'bdpm_after_avis_smr');
-    await loadOne('avis_asmr', 'bdpm_after_avis_asmr');
-  }
-  // else : corpus + index déjà nuls via clearLoadedData()
-
-  await loadOne('generiques', 'bdpm_after_generiques');
-  await loadOne('conditions', 'bdpm_after_conditions');
-  await loadOne('ruptures', 'bdpm_after_ruptures');
-
-  if (LOAD_MITM) {
-    await loadOne('mitm', 'bdpm_after_mitm');
+  for (const type of BDPM_FILE_TYPES) {
+    const { file } = BDPM_INDEX_SPECS[type];
+    console.log('Chargement et indexation de ' + type + '...');
+    try {
+      pending[type] = await loadParseAndIndex(type);
+      state.loadWarnings.delete(file);
+      loadMemoryMark('bdpm_after_' + type, { rows: pending[type].rows.length });
+    } catch (error) {
+      const reason = error instanceof BdpmFormatError ? error.message : 'Lecture ou indexation impossible';
+      state.loadWarnings.set(file, reason);
+      const unavailable = error instanceof BdpmFormatError || error.code === 'ENOENT';
+      if (REQUIRED_BDPM_TYPES.includes(type) || !unavailable) throw error;
+      console.warn(file + ' indisponible : ' + error.message);
+    }
   }
 
-  deriveSubstances();
-  await indexInMemoryCorpus(
-    'substances',
-    BDPM_INDEX_SPECS.substances.fields,
-    BDPM_INDEX_SPECS.substances.boost
+  const rows = deriveSubstances(pending.compositions.rows);
+  const { fields, boost } = BDPM_INDEX_SPECS.substances;
+  const index = buildFrozenIndexFromRows(
+    rows,
+    (item, rowIndex) => buildIndexDocument(item, rowIndex, fields),
+    miniSearchIndexConfig(fields, boost)
   );
+  const stats = fs.statSync(path.join(DATA_DIR, BDPM_INDEX_SPECS.specialites.file));
+  onCorpusCleared('bdpm');
+  for (const [type, loaded] of Object.entries(pending)) {
+    corpus[type] = loaded.rows;
+    searchIndexes[type] = loaded.index;
+  }
+  corpus.substances = rows;
+  searchIndexes.substances = index;
+  metadata.last_updated = stats.mtime.toISOString();
   loadMemoryMark('bdpm_after_substances', { rows: rowCount(corpus.substances) });
 
   buildCisIndexes();
@@ -181,9 +142,9 @@ async function loadDataGeneration() {
   console.log(`Données chargées et indexées: ${rowCount(corpus.specialites)} spécialités`);
 }
 
-function deriveSubstances() {
+function deriveSubstances(compositions) {
   const substancesMap = new Map();
-  for (const comp of corpus.compositions) {
+  for (const comp of compositions) {
     if (comp.code_substance && comp.denomination_substance) {
       if (!substancesMap.has(comp.code_substance)) {
         substancesMap.set(
@@ -194,10 +155,7 @@ function deriveSubstances() {
       substancesMap.get(comp.code_substance).medicaments_count++;
     }
   }
-  clearCorpus(corpus.substances);
-  for (const sub of substancesMap.values()) {
-    push(corpus.substances, sub);
-  }
+  return Array.from(substancesMap.values());
 }
 
 /* ------------------------------------------------------------------ *

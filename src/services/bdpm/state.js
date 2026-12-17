@@ -6,7 +6,7 @@
  * (loadPipeline, exportApi) de partager la même source de vérité.
  *
  * Objet unique à propriétés mutables — pas de getters/setters partiels.
- * Le reset synchrone invalide les index avant le rechargement progressif.
+ * Le chargement prépare les nouvelles tables avant de les publier ensemble.
  */
 
 const { createCorpus } = require('../../utils/corpusStore');
@@ -24,6 +24,9 @@ const state = {
     substances: createCorpus(),
     mitm: createCorpus()
   },
+
+  downloadWarnings: new Map(),
+  loadWarnings: new Map(),
 
   metadata: {
     last_updated: null,
@@ -54,12 +57,9 @@ const state = {
     ruptures: 'rupturesByCis'
   },
 
-  /**
-   * Remet l'état à zéro avant un reload (index nullés). Appelé
-   * en tête de `loadData()`. Les corpus sont vidés par `clearCorpus` côté
-   * loader (conserve les instances de tableau).
-   */
   reset() {
+    this.downloadWarnings.clear();
+    this.loadWarnings.clear();
     for (const key of Object.keys(this.searchIndexes)) {
       this.searchIndexes[key] = null;
     }
