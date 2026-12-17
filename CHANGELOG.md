@@ -20,6 +20,7 @@ et ce projet adhère au [Semantic Versioning](https://semver.org/lang/fr/).
 ### Modifié
 
 - Le chargement BDPM lit les fichiers tabulés par blocs et indexe chaque ligne directement pour accélérer le démarrage.
+- `csv-parse` devient une dépendance de développement : le serveur ne l'utilise plus. Le benchmark `benchmark:csv-loading` est retiré.
 - Dans l'exécutable compilé, `DATA_DIR` est obligatoire : le défaut `<dépôt>/data` désignerait le dossier de la machine de build.
 
 ## [1.8.0] - 2026-11-16
