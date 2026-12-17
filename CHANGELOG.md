@@ -14,6 +14,7 @@ et ce projet adhère au [Semantic Versioning](https://semver.org/lang/fr/).
 
 ### Modifié
 
+- Le chargement BDPM lit les fichiers tabulés par blocs et indexe chaque ligne directement pour accélérer le démarrage.
 - Dans l'exécutable compilé, `DATA_DIR` est obligatoire : le défaut `<dépôt>/data` désignerait le dossier de la machine de build.
 
 ## [1.8.0] - 2026-11-16

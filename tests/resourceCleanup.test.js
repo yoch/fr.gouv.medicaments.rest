@@ -109,25 +109,25 @@ describe('fermeture des ressources', () => {
     const exists = fs.existsSync;
     jest.spyOn(fs, 'existsSync').mockImplementation(file => String(file).endsWith('.txt') || exists(file));
     jest.spyOn(fs, 'createReadStream').mockReturnValue(source);
-    const ready = once(source, 'resume');
     const loader = require('../src/services/dataLoader');
     const first = loader.loadData();
     expect(loader.loadData()).toBe(first);
     const result = expect(first).rejects.toThrow('csv read failed');
-    await ready;
-    source.destroy(new Error('csv read failed'));
+    setImmediate(() => source.destroy(new Error('csv read failed')));
     await result;
     expect(source.destroyed).toBe(true);
     expect(fs.createReadStream).toHaveBeenCalledTimes(1);
   });
 
-  test('annule la lecture CSV si l’indexeur échoue avant de consommer le flux', async () => {
+  test('annule la lecture CSV si l’indexeur échoue en cours de lecture', async () => {
     const source = new PassThrough();
     const exists = fs.existsSync;
     jest.spyOn(fs, 'existsSync').mockImplementation(file => String(file).endsWith('.txt') || exists(file));
     jest.spyOn(fs, 'createReadStream').mockReturnValue(source);
-    jest.spyOn(require('../src/utils/frozenMiniSearch'), 'buildFrozenIndexFromAsyncIterable')
-      .mockRejectedValue(new Error('index failed'));
+    jest.spyOn(require('@yoch/frozenminisearch'), 'createFrozenIndexBuilder')
+      .mockReturnValue({ add() { throw new Error('index failed'); } });
+    source.setEncoding('utf8');
+    source.write('60000000\tTest\n');
     await expect(require('../src/services/dataLoader').loadData()).rejects.toThrow('index failed');
     expect(source.destroyed).toBe(true);
   });

@@ -2,11 +2,8 @@
 'use strict';
 
 /**
- * Compare le chargement BDPM actuel (`csv-parse` avec columns) à une variante
- * expérimentale `columns:false` + construction depuis tableaux.
- *
- * Ce script n'est pas un chemin runtime. Il sert de garde-fou avant toute
- * décision de réécrire le loader CSV.
+ * Compare les modes objet et tableau de csv-parse sur les fichiers BDPM.
+ * Pour mesurer le chargement réel par blocs, utiliser le service dataLoader.
  *
  * Usage:
  *   LOAD_HAS_AVIS=false LOAD_MITM=false CORPUS_LIGHT_PROFILE=true node --expose-gc scripts/benchmark/benchmark-csv-loading.js

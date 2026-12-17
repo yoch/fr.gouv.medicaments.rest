@@ -10,14 +10,11 @@
 
 const fs = require('fs');
 const path = require('path');
-const { parse } = require('csv-parse');
-const { pipeline } = require('node:stream/promises');
+const { createFrozenIndexBuilder, freezeFrozenIndexBuilder } = require('@yoch/frozenminisearch');
+const { streamBdpmTsv } = require('../utils/streamBdpmTsv');
 const { singleFlight } = require('../utils/singleFlight');
 const { withInternPool } = require('../utils/stringPool');
-const {
-  buildFrozenIndexFromAsyncIterable,
-  buildFrozenIndexFromRows
-} = require('../utils/frozenMiniSearch');
+const { buildFrozenIndexFromRows } = require('../utils/frozenMiniSearch');
 const { loadMemoryMark } = require('../utils/memorySampler');
 const { buildPagedResponse } = require('../utils/corpusPaging');
 const { miniSearchIndexConfig } = require('../utils/miniSearchIndexConfig');
@@ -61,20 +58,6 @@ const LOAD_MITM = config.loadMitm;
  * Pipeline de chargement
  * ------------------------------------------------------------------ */
 
-function csvParserOptions(columns) {
-  return {
-    delimiter: '\t',
-    columns,
-    skip_empty_lines: true,
-    trim: true,
-    quote: false,
-    escape: false,
-    relax_quotes: true,
-    relax_column_count: true,
-    max_record_size: 8 * 1024 * 1024
-  };
-}
-
 async function loadParseAndIndex(type, filename, fields, boost = null) {
   const filepath = path.join(DATA_DIR, filename);
   console.log(`Chargement et indexation de ${type}...`);
@@ -90,21 +73,13 @@ async function loadParseAndIndex(type, filename, fields, boost = null) {
     return;
   }
 
-  async function* documents(records) {
-    let rowIndex = 0;
-    for await (const record of records) {
-      for (const key in record) record[key] = cleanText(record[key]);
-      push(rows, fromCsv(record));
-      yield buildIndexDocument(rows[rowIndex], rowIndex, fields);
-      rowIndex++;
-    }
-  }
-
-  searchIndexes[type] = await pipeline(
-    fs.createReadStream(filepath, { encoding: 'utf8' }),
-    parse(csvParserOptions(BDPM_SCHEMAS[type])),
-    (records) => buildFrozenIndexFromAsyncIterable(documents(records), options)
-  );
+  const builder = createFrozenIndexBuilder(options);
+  await streamBdpmTsv(filepath, BDPM_SCHEMAS[type], (record) => {
+    for (const key in record) record[key] = cleanText(record[key]);
+    const rowIndex = push(rows, fromCsv(record));
+    builder.add(buildIndexDocument(rows[rowIndex], rowIndex, fields));
+  });
+  searchIndexes[type] = freezeFrozenIndexBuilder(builder);
 }
 
 async function indexInMemoryCorpus(type, fields, boost = null) {
