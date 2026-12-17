@@ -22,6 +22,11 @@ et ce projet adhère au [Semantic Versioning](https://semver.org/lang/fr/).
 - Le chargement BDPM lit les fichiers tabulés par blocs et indexe chaque ligne directement pour accélérer le démarrage.
 - `csv-parse` devient une dépendance de développement : le serveur ne l'utilise plus. Le benchmark `benchmark:csv-loading` est retiré.
 - Dans l'exécutable compilé, `DATA_DIR` est obligatoire : le défaut `<dépôt>/data` désignerait le dossier de la machine de build.
+- Dépendances directes : `express-rate-limit` 8.7.6, `helmet` 8.3.1 et `knip` 6.56.2.
+
+### Sécurité
+
+- `cross-spawn` 7.1.2 et `minimatch` 11.0.15 (dépendances transitives de développement) corrigent les alertes de `npm audit`.
 
 ## [1.8.0] - 2026-11-16
 

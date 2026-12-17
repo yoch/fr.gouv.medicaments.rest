@@ -34,9 +34,9 @@
     "7zip-bin": "^5.2.0",
     "cors": "^2.8.6",
     "express": "^5.3.0",
-    "express-rate-limit": "^8.7.4",
+    "express-rate-limit": "^8.7.6",
     "fs-extra": "^11.4.1",
-    "helmet": "^8.3.0",
+    "helmet": "^8.3.1",
     "saxes": "^6.0.0",
     "swagger-ui-express": "^5.0.1"
   },
@@ -44,7 +44,7 @@
     "csv-parse": "^7.0.3",
     "fast-xml-parser": "^5.12.1",
     "jest": "^30.5.2",
-    "knip": "^6.45.1",
+    "knip": "^6.56.2",
     "supertest": "^7.3.2",
     "swagger-jsdoc": "^6.3.0",
     "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
