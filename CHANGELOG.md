@@ -7,6 +7,14 @@ et ce projet adhère au [Semantic Versioning](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+### Modifié
+
+- Dépendances directes : `express-rate-limit` 8.7.6, `helmet` 8.3.1 et `knip` 6.56.2.
+
+### Sécurité
+
+- `cross-spawn` 7.1.2 et `minimatch` 11.0.15 (dépendances transitives de développement) corrigent les alertes de `npm audit`.
+
 ## [1.8.0] - 2026-11-16
 
 ### Ajouté
