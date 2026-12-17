@@ -1,6 +1,8 @@
 const fs = require('fs-extra');
 const path = require('path');
-const os = require('os');
+const { streamBdpmTsv, BdpmFormatError } = require('../utils/streamBdpmTsv');
+const { BDPM_INDEX_SPECS, BDPM_FILE_TYPES, REQUIRED_BDPM_TYPES } = require('../search/indexSpecs');
+const { downloadWarnings, loadWarnings } = require('./bdpm/state');
 const { execFile } = require('child_process');
 const { promisify } = require('util');
 const { shouldRecheckFile } = require('../utils/remoteFileProbe');
@@ -12,8 +14,7 @@ const {
   loadJsonMeta,
   saveJsonMeta,
   downloadFile,
-  probeRemote,
-  remoteUnchanged
+  probeRemote
 } = require('./download/syncHelpers');
 
 const execFileAsync = promisify(execFile);
@@ -29,91 +30,41 @@ const HTTP_HEADERS = {
     'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36'
 };
 
-const LOAD_HAS_AVIS = config.loadHasAvis;
-const LOAD_MITM = config.loadMitm;
-
-const BDPM_FILES = [
-  'CIS_bdpm.txt',
-  'CIS_CIP_bdpm.txt',
-  'CIS_COMPO_bdpm.txt',
-  'CIS_GENER_bdpm.txt',
-  'CIS_CPD_bdpm.txt',
-  'CIS_CIP_Dispo_Spec.txt'
-];
-
-const MITM_FILES = ['CIS_MITM.txt'];
-
-const HAS_FILES = ['CIS_HAS_SMR_bdpm.txt', 'CIS_HAS_ASMR_bdpm.txt'];
-
 /**
  * Fichiers sources BDPM désactivés (réserve).
  *
  * Conservés ici pour réactivation rapide en cas de changement d'avis.
- * `bdpmFilesToSync()` ne les inclut pas — ne pas supprimer sans discussion.
+ * `BDPM_FILE_TYPES` ne les inclut pas — ne pas supprimer sans discussion.
  *
  * Notes de réactivation :
- *   - CIS_InfoImportantes.txt : URL sans suffixe /file/ (voir plus bas)
+ *   - CIS_InfoImportantes.txt : URL sans suffixe /file/
  *     `${BASE_URL}/${filename}` au lieu de `${BASE_URL}/file/${filename}`
  *   - HAS_LiensPageCT_bdpm.txt : URL distante distincte
  *     https://base-donnees-publique.medicaments.gouv.fr/download/file/HAS_LiensPageCT_bdpm.txt
  */
 const BDPM_DISABLED_FILES = ['CIS_InfoImportantes.txt', 'HAS_LiensPageCT_bdpm.txt'];
 
-function bdpmFilesToSync() {
-  let files = [...BDPM_FILES];
-  if (LOAD_MITM) files = files.concat(MITM_FILES);
-  if (LOAD_HAS_AVIS) files = files.concat(HAS_FILES);
-  return files;
-}
-
 async function checkAndConvertToUTF8(filepath) {
-  try {
-    const { stdout } = await execFileAsync(
-      'file',
-      ['-b', '--mime-encoding', filepath],
-      { timeout: 30000 }
+  const { stdout } = await execFileAsync('file', ['-b', '--mime-encoding', filepath], { timeout: 30000 });
+  const encoding = stdout.trim();
+  if (encoding === 'utf-8' || encoding === 'us-ascii') return;
+
+  const unknown = ['unknown-8bit', 'binary'].includes(encoding) || !SAFE_ENCODING_RE.test(encoding);
+  const tempFile = filepath + '.tmp';
+  // Pas d'option `-o` : l'iconv de macOS la refuse.
+  const convert = async from => {
+    const { stdout: converted } = await execFileAsync(
+      'iconv',
+      ['-f', from, '-t', 'UTF-8', filepath],
+      { encoding: 'buffer', maxBuffer: 64 * 1024 * 1024, timeout: 120000 }
     );
-    const encoding = stdout.trim();
-
-    if (encoding !== 'utf-8' && encoding !== 'us-ascii') {
-      console.log(`  → Conversion de ${path.basename(filepath)} de ${encoding} vers UTF-8...`);
-
-      const tempFile = filepath + '.tmp';
-      let sourceEncoding = encoding;
-      if (
-        encoding === 'unknown-8bit' ||
-        encoding === 'binary' ||
-        !SAFE_ENCODING_RE.test(encoding)
-      ) {
-        sourceEncoding = 'ISO-8859-1';
-      }
-
-      try {
-        await execFileAsync(
-          'iconv',
-          ['-f', sourceEncoding, '-t', 'UTF-8', '-o', tempFile, filepath],
-          { timeout: 120000 }
-        );
-        await fs.move(tempFile, filepath, { overwrite: true });
-        console.log(`  ✓ Conversion réussie`);
-      } catch (convError) {
-        console.log(`  → Tentative avec encodage windows-1252...`);
-        try {
-          await execFileAsync(
-            'iconv',
-            ['-f', 'windows-1252', '-t', 'UTF-8', '-o', tempFile, filepath],
-            { timeout: 120000 }
-          );
-          await fs.move(tempFile, filepath, { overwrite: true });
-          console.log(`  ✓ Conversion réussie avec windows-1252`);
-        } catch (err2) {
-          console.error(`  ✗ Impossible de convertir le fichier, il sera utilisé tel quel`);
-          await fs.remove(tempFile).catch(() => {});
-        }
-      }
-    }
-  } catch (error) {
-    console.error(`  ✗ Erreur lors de la vérification/conversion de l'encodage:`, error.message);
+    await fs.writeFile(tempFile, converted);
+  };
+  try {
+    await convert(unknown ? 'ISO-8859-1' : encoding).catch(() => convert('windows-1252'));
+    await fs.rename(tempFile, filepath);
+  } finally {
+    await fs.remove(tempFile);
   }
 }
 
@@ -121,97 +72,59 @@ const downloadDataIfNeeded = singleFlight(downloadDataCycle);
 
 async function downloadDataCycle() {
   await fs.ensureDir(DATA_DIR);
-  let metadata = await loadJsonMeta(META_FILE);
+  const metadata = await loadJsonMeta(META_FILE);
   let changed = false;
 
-  for (const filename of bdpmFilesToSync()) {
+  for (const type of BDPM_FILE_TYPES) {
+    const filename = BDPM_INDEX_SPECS[type].file;
     const finalPath = path.join(DATA_DIR, filename);
-    const tempPath = path.join(os.tmpdir(), filename);
+    // Même volume que la destination pour une publication par renommage atomique.
+    const tempPath = `${finalPath}.${process.pid}.part`;
     const url = `${BASE_URL}/file/${filename}`;
-    // Réactivation CIS_InfoImportantes.txt : `${BASE_URL}/${filename}` (sans /file/)
-
     const fileMeta = metadata[filename];
-
-    if (!shouldRecheckFile(fileMeta, CHECK_INTERVAL_HOURS) && fs.existsSync(finalPath)) {
-      console.log(`✓ ${filename} vérifié récemment (< ${CHECK_INTERVAL_HOURS}h)`);
-      continue;
-    }
+    const present = fs.existsSync(finalPath);
+    const retry = downloadWarnings.has(filename) || loadWarnings.has(filename);
+    if (present && !retry && !shouldRecheckFile(fileMeta, CHECK_INTERVAL_HOURS)) continue;
 
     try {
-      const existingHash = fileMeta?.hash;
-
-      if (existingHash && fs.existsSync(finalPath)) {
-        const localHash = await hashFile(finalPath);
-        if (localHash === existingHash) {
-          console.log(`✓ ${filename} inchangé (hash local identique)`);
-          metadata[filename].checkedAt = new Date().toISOString();
-          await saveJsonMeta(META_FILE, metadata);
-          continue;
-        }
-      }
-
-      const remoteFingerprint = await probeRemote(url, {
+      const localHash = present ? await hashFile(finalPath) : null;
+      const remote = await probeRemote(url, {
         timeoutMs: 30000,
         userAgent: HTTP_HEADERS['User-Agent']
       });
-      if (
-        remoteFingerprint &&
-        remoteUnchanged(fileMeta?.remote, remoteFingerprint) &&
-        existingHash &&
-        fs.existsSync(finalPath)
-      ) {
-        metadata[filename] = {
-          ...metadata[filename],
-          checkedAt: new Date().toISOString(),
-          remote: remoteFingerprint
-        };
+      // Un hash local identique ne dit rien sur une nouvelle version distante.
+      if (!retry && localHash && localHash === fileMeta?.localHash &&
+          remote?.etag && remote.etag === fileMeta.remote?.etag) {
+        fileMeta.checkedAt = new Date().toISOString();
         await saveJsonMeta(META_FILE, metadata);
-        console.log(`✓ ${filename} inchangé (sonde distante, pas de téléchargement)`);
         continue;
       }
 
-      const fileHash = await downloadFile(url, tempPath, { headers: HTTP_HEADERS });
-
-      if (existingHash && fileHash === existingHash && fs.existsSync(finalPath)) {
-        console.log(`✓ ${filename} inchangé (hash identique)`);
-        metadata[filename] = {
-          ...metadata[filename],
-          checkedAt: new Date().toISOString(),
-          remote: remoteFingerprint ?? metadata[filename]?.remote
-        };
-        await fs.remove(tempPath);
-        await saveJsonMeta(META_FILE, metadata);
-      } else {
-        if (existingHash) {
-          console.log(`⟳ ${filename} a été mis à jour par le serveur (hash différent)`);
-        } else {
-          console.log(`+ ${filename} nouvelle ressource`);
-        }
-
-        await checkAndConvertToUTF8(tempPath);
-        await fs.move(tempPath, finalPath, { overwrite: true });
-
-        metadata[filename] = {
-          downloadedAt: new Date().toISOString(),
-          checkedAt: new Date().toISOString(),
-          hash: fileHash,
-          source: 'remote',
-          encoding: 'utf-8',
-          remote: remoteFingerprint ?? metadata[filename]?.remote ?? null
-        };
-        await saveJsonMeta(META_FILE, metadata);
+      const hash = await downloadFile(url, tempPath, { headers: HTTP_HEADERS });
+      await checkAndConvertToUTF8(tempPath);
+      await streamBdpmTsv(tempPath, type);
+      const convertedHash = await hashFile(tempPath);
+      if (convertedHash !== localHash) {
+        await fs.rename(tempPath, finalPath);
         changed = true;
-        console.log(`✓ ${filename} mis à jour et converti`);
+        console.log(`✓ ${filename} validé et mis à jour`);
       }
-    } catch (error) {
-      console.error(`✗ Échec traitement ${filename}:`, describeError(error));
-      await fs.remove(tempPath).catch(() => {});
 
-      if (!fs.existsSync(finalPath)) {
-        console.log(`Le fichier ${filename} n'existe pas localement et le téléchargement a échoué`);
-      } else {
-        console.log(`Conservation de la version locale de ${filename}`);
-      }
+      if (loadWarnings.has(filename)) changed = true;
+      const now = new Date().toISOString();
+      metadata[filename] = {
+        downloadedAt: now, checkedAt: now, hash, localHash: convertedHash,
+        source: 'remote', encoding: 'utf-8', remote
+      };
+      await saveJsonMeta(META_FILE, metadata);
+      downloadWarnings.delete(filename);
+    } catch (error) {
+      const reason = error instanceof BdpmFormatError ? error.message : 'Échec de la mise à jour';
+      downloadWarnings.set(filename, reason);
+      console.error(`✗ ${filename} : ${describeError(error)}. ${present ? 'Version locale conservée' : 'Aucune version locale'}.`);
+      if (!present && REQUIRED_BDPM_TYPES.includes(type)) throw error;
+    } finally {
+      await fs.remove(tempPath);
     }
   }
 

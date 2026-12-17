@@ -22,7 +22,9 @@ Ce projet est un fork du travail original de **Mathieu Vedie** disponible sur le
 ## Endpoints disponibles
 
 ### Health Check
-- `GET /health` — status de l'API, version déployée et mémoire processus
+- `GET /health` — état de l’API, version déployée et mémoire du processus. En cas d’échec de mise à jour ou de lecture, `bdpm_warnings` associe chaque fichier concerné au motif. Le statut HTTP reste 200 tant que le service répond.
+  - Le serveur vérifie le nombre de colonnes, les codes CIS et les liens MITM et ANSM avant de remplacer chaque fichier et lors du chargement. Un rejet conserve la version locale et déclenche une nouvelle tentative au prochain cycle.
+  - Le démarrage exige des fichiers valides pour les spécialités, présentations, compositions, génériques, conditions et ruptures. Les avis HAS et les MITM sont facultatifs.
 
 ### Spécialités pharmaceutiques
 - `GET /api/medicaments/specialites` - Liste des spécialités
