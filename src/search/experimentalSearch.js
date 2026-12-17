@@ -51,7 +51,11 @@ const {
   extractVoieEntries,
   isRouteWord
 } = require('./galenicVocab');
-const { analyzeQuerySafetyAndIntent, inspectCriterionConstraint } = require('./queryIntentGuard');
+const {
+  analyzeQuerySafetyAndIntent,
+  inspectCriterionConstraint,
+  VERBATIM_SANS_QUALIFIER_WORDS
+} = require('./queryIntentGuard');
 const {
   SALT_WORDS,
   extractTokens,
@@ -824,15 +828,17 @@ function resolveCandidateDosageBasis(candText, candTokens, record) {
   return textBasis;
 }
 
+const SANS_PATTERNS = new Map(VERBATIM_SANS_QUALIFIER_WORDS.map((word) => {
+  const stem = word.replace(/s$/, '');
+  return [stem, new RegExp(`\\bsans\\s+(?:[a-z0-9]+\\s+ni\\s+)?${stem}s?\\b`, 'i')];
+}));
+
 function matchesVerbatimSansClause(record, verbatimQualifier) {
   if (!record || !verbatimQualifier) return false;
-  const normQual = normalizeSearchText(verbatimQualifier).trim();
-  const parts = normQual.split(/\s+/);
-  const target = parts[parts.length - 1];
-  if (!target) return false;
-  const stem = target.replace(/s$/, '');
+  const stem = verbatimQualifier.slice('sans '.length).replace(/s$/, '');
+  const re = SANS_PATTERNS.get(stem);
+  if (!re) return false;
   const hay = `${record.normDenom || record.normNom || ''} ; ${record.normForme || ''} ; ${record.normPresText || ''}`;
-  const re = new RegExp(`\\bsans\\s+(?:[a-z0-9]+\\s+ni\\s+)?${stem}s?\\b`, 'i');
   return re.test(hay);
 }
 

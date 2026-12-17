@@ -1364,7 +1364,7 @@ describe('cycle réel warmup → rechargement → invalidation/reconstruction (B
     );
     fs.writeFileSync(path.join(tempDataDir, 'CIS_GENER_bdpm.txt'), '1\tPARACETAMOL 1000 mg\t60234100\t0\t1', 'utf8');
     fs.writeFileSync(path.join(tempDataDir, 'CIS_CPD_bdpm.txt'), '60234100\tsans prescription médicale', 'utf8');
-    fs.writeFileSync(path.join(tempDataDir, 'CIS_CIP_Dispo_Spec.txt'), '', 'utf8');
+    fs.writeFileSync(path.join(tempDataDir, 'CIS_CIP_Dispo_Spec.txt'), '60234100\t3400935955838\t1\tTest\t\t\t\thttps://ansm.sante.fr/test', 'utf8');
 
     jest.spyOn(console, 'log').mockImplementation(() => {});
   });

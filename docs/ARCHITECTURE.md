@@ -14,8 +14,8 @@ source (CSV / XML)  →  downloader (sync périodique)  →  loader (parse + ind
   `vetDataDownloader.js` (ANMV, archive 7z). Partagent `download/syncHelpers.js`
   (hash, probe distant, download atomique, metadata JSON).
 - **Load** : `dataLoader.js` (BDPM) et `vetDataLoader.js` (ANMV).
-  - BDPM : streaming `fromAsyncIterable` — parse + index en une passe, pas
-    d’accumulation `records[]`. Le corpus est alimenté via `corpusStore.push`.
+  - BDPM : `streamBdpmTsv` lit les fichiers par blocs. Chaque ligne alimente
+    le corpus et le constructeur incrémental FrozenMiniSearch en une passe.
   - Vet : streaming XML par bloc `<medicinal-product>` puis `buildFrozenIndexFromRows`.
 - **État** : `services/bdpm/state.js` et `services/vet/state.js` centralisent
   corpus, index, metadata et index secondaires (CIS / num). Les exports non
