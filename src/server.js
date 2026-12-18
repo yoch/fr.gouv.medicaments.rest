@@ -195,7 +195,15 @@ async function startServerOnce() {
 }
 
 if (require.main === module) {
-  startServer();
+  startServer().then(({ stop }) => {
+    // stop() partage déjà l'arrêt en cours si les deux signaux arrivent.
+    const shutdown = () => stop().catch(error => {
+      console.error('Erreur lors de l’arrêt du serveur', error);
+      process.exitCode = 1;
+    });
+    process.once('SIGTERM', shutdown);
+    process.once('SIGINT', shutdown);
+  });
 }
 
 module.exports = {

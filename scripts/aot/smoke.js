@@ -183,17 +183,26 @@ async function main() {
       }
     }
     if (failures > 0) throw new Error(`${failures} chemin(s) diffèrent entre l'exécutable et Node`);
-    console.log(`smoke:aot: ${PATHS.length} chemins identiques à Node`);
   } finally {
     await Promise.all(servers.map(stop));
     fs.rmSync(work, { recursive: true, force: true });
   }
+  for (const { label, child } of servers) {
+    if (child.exitCode !== 0) {
+      throw new Error(`${label} sur SIGTERM : ${child.signalCode || 'code ' + child.exitCode}`);
+    }
+  }
+  console.log(`smoke:aot: ${PATHS.length} chemins identiques à Node, arrêt propre sur SIGTERM`);
 }
 
 function stop({ child }) {
   if (child.exitCode !== null || child.signalCode !== null || child.pid === undefined) return;
   return new Promise((resolve) => {
-    child.once('exit', resolve);
+    const timeout = setTimeout(() => child.kill('SIGKILL'), 30000);
+    child.once('exit', () => {
+      clearTimeout(timeout);
+      resolve();
+    });
     child.kill('SIGTERM');
   });
 }
