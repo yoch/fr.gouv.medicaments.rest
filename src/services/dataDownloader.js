@@ -3,7 +3,8 @@ const path = require('path');
 const { streamBdpmTsv, BdpmFormatError } = require('../utils/streamBdpmTsv');
 const { BDPM_INDEX_SPECS, BDPM_FILE_TYPES, REQUIRED_BDPM_TYPES } = require('../search/indexSpecs');
 const { downloadWarnings, loadWarnings } = require('./bdpm/state');
-const { exec } = require('child_process');
+const { execFile, spawn } = require('node:child_process');
+const { once } = require('node:events');
 const { promisify } = require('util');
 const { shouldRecheckFile } = require('../utils/remoteFileProbe');
 const { describeError } = require('../utils/httpErrors');
@@ -17,7 +18,7 @@ const {
   probeRemote
 } = require('./download/syncHelpers');
 
-const execAsync = promisify(exec);
+const execFileAsync = promisify(execFile);
 
 const DATA_DIR = config.dataDir;
 const META_FILE = path.join(DATA_DIR, 'meta.json');
@@ -44,22 +45,36 @@ const HTTP_HEADERS = {
 const BDPM_DISABLED_FILES = ['CIS_InfoImportantes.txt', 'HAS_LiensPageCT_bdpm.txt'];
 
 async function checkAndConvertToUTF8(filepath) {
-  const cwd = path.dirname(filepath);
-  const name = path.basename(filepath);
-  const { stdout } = await execAsync(`file -b --mime-encoding "${name}"`, { cwd });
+  const input = path.resolve(filepath);
+  const { stdout } = await execFileAsync('file', ['-b', '--mime-encoding', input], { timeout: 30000 });
   const encoding = stdout.trim();
   if (encoding === 'utf-8' || encoding === 'us-ascii') return;
 
   const source = ['unknown-8bit', 'binary'].includes(encoding) ? 'ISO-8859-1' : encoding;
-  const convert = from => execAsync(
-    `iconv -f "$SOURCE_ENCODING" -t UTF-8 "${name}" > "${name}.tmp"`,
-    { cwd, env: { ...process.env, SOURCE_ENCODING: from } }
-  );
+  const temp = input + '.tmp';
+  async function convert(from) {
+    // Écriture directe sans tampon JS ni option -o, absente sur macOS.
+    const output = await fs.open(temp, 'w');
+    try {
+      const child = spawn('iconv', ['-f', from, '-t', 'UTF-8', input], {
+        stdio: ['ignore', output, 'inherit'],
+        timeout: 120000
+      });
+      const [code, signal] = await once(child, 'close');
+      if (signal) throw new Error(`iconv interrompu par ${signal}`);
+      return code === 0;
+    } finally {
+      await fs.close(output);
+    }
+  }
+
   try {
-    await convert(source).catch(() => convert('windows-1252'));
-    await fs.rename(filepath + '.tmp', filepath);
+    if (!await convert(source) && !await convert('windows-1252')) {
+      throw new Error(`Échec de la conversion UTF-8 depuis ${source} et windows-1252`);
+    }
+    await fs.rename(temp, input);
   } finally {
-    await fs.remove(filepath + '.tmp');
+    await fs.remove(temp);
   }
 }
 
