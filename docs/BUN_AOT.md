@@ -12,7 +12,7 @@ npm run build:aot            # dist/medicaments-api + dist/7za ; échoue si Froz
 node scripts/aot/build.js    # même build, sans cette exigence
 ```
 
-`scripts/aot/build.js` lance `bun build --compile --aot --trim --trim-locales=fr`, avec deux constantes de build :
+`scripts/aot/build.js` lance `bun build --compile --aot --trim --trim-locales=fr --compile-autoload-dotenv`, avec deux constantes de build. Avec `--aot`, Bun 1.5.0 désactive par défaut le chargement de `.env` par l'exécutable ; `--compile-autoload-dotenv` le rétablit, et `smoke:aot` le vérifie en ne passant le port de l'exécutable que par un `.env`.
 
 | Constante | Effet |
 |-----------|-------|
@@ -91,6 +91,7 @@ Les issues ci-dessous ont été rapportées depuis `@yoch/frozenminisearch` ; le
 | Problème | État sur `736fe1187` | Effet ici | Mitigation |
 |----------|----------------------|-----------|------------|
 | `NODE_ENV` figé à `development` malgré « `--compile` implies `--production` » | Corrigé dans Bun 1.5.0 (`production`) | `node_env: development` dans `/config`, Express en mode développement | `--define process.env.NODE_ENV="production"` dans `build:aot` ; le smoke test compare `/config`. |
+| `.env` non chargé par l'exécutable : « `--compile-autoload-dotenv` … default: true, or false with `--aot` » | Nouveau comportement de Bun 1.5.0 | Le `.env` de production est ignoré en silence : port par défaut (3000), options `LOAD_*` perdues | `--compile-autoload-dotenv` ; vérifié par `smoke:aot`. |
 | oven-sh/bun#47920 : `node:zlib` alourdit `--trim` | Reproduit (+14 Mio) | Taille seulement | Accepté (le serveur utilise zlib). |
 | oven-sh/bun#48145 : `crc32` de `node:zlib` en appel indirect | Reproduit | E/S binaires seulement, non utilisées par le serveur | Aucune. |
 | oven-sh/bun#48283 : `Map` / tri plus lents depuis la réécriture du compilateur | Retrouvé en microbenchmark (`ed4363334`), non re-mesuré | Chemin de recherche | `matchInfo: false` déjà passé (`src/utils/corpusSearch.js`). En dernier recours : `bun build --compile --no-aot`. |
