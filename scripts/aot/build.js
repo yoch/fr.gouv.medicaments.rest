@@ -10,6 +10,9 @@
  *
  * - `--trim --trim-locales=fr` : retire les API non utilisées ; `localeCompare(…, 'fr')`
  *   a besoin d'Intl avec la locale fr.
+ * - `--compile-autoload-dotenv` : l'exécutable charge le .env de son répertoire courant
+ *   (PORT, LOAD_*…), sans écraser l'environnement. Avec --aot, Bun 1.5.0 le désactive par
+ *   défaut : sans cette option, le .env de production est ignoré en silence.
  * - `--define process.env.MEDICAMENTS_STANDALONE="1"` : src/config.js exige alors DATA_DIR
  *   et cherche 7za à côté de l'exécutable.
  * - `--define process.env.NODE_ENV="production"` : Bun remplace `process.env.NODE_ENV` par
@@ -79,6 +82,8 @@ const args = [
   '--aot',
   '--trim',
   '--trim-locales=fr',
+  // --aot désactive par défaut le chargement de .env par l'exécutable (Bun 1.5.0).
+  '--compile-autoload-dotenv',
   ...assets.flatMap((asset) => ['--asset', asset]),
   '--define',
   'process.env.MEDICAMENTS_STANDALONE="1"',

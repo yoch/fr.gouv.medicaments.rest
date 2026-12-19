@@ -77,7 +77,7 @@ function copyData(work, name) {
   return { cwd, dataDir, vetDataDir };
 }
 
-function start(label, command, args, port, { cwd, dataDir, vetDataDir }) {
+function start(label, command, args, port, { cwd, dataDir, vetDataDir }, { portFromDotenv = false } = {}) {
   const env = {
     ...process.env,
     DATA_DIR: dataDir,
@@ -90,6 +90,11 @@ function start(label, command, args, port, { cwd, dataDir, vetDataDir }) {
     VET_LOAD_DEFERRED: 'false',
     ENABLE_RATE_LIMIT: 'false'
   };
+  if (portFromDotenv) {
+    // Comme en production : le port vient du .env du répertoire courant.
+    delete env.PORT;
+    fs.writeFileSync(path.join(cwd, '.env'), `PORT=${port}\n`);
+  }
   const child = spawn(command, args, { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] });
   const server = { label, child, port, error: null, log: () => log };
   let log = '';
@@ -158,7 +163,7 @@ async function main() {
     const aotPort = await freePort();
     let nodePort = await freePort();
     while (nodePort === aotPort) nodePort = await freePort();
-    servers.push(start('exécutable AOT', binary, [], aotPort, copyData(work, 'aot')));
+    servers.push(start('exécutable AOT', binary, [], aotPort, copyData(work, 'aot'), { portFromDotenv: true }));
     servers.push(
       start('Node', process.execPath, [path.join(root, 'src', 'server.js')], nodePort, copyData(work, 'node'))
     );
@@ -192,7 +197,7 @@ async function main() {
       throw new Error(`${label} sur SIGTERM : ${child.signalCode || 'code ' + child.exitCode}`);
     }
   }
-  console.log(`smoke:aot: ${PATHS.length} chemins identiques à Node, arrêt propre sur SIGTERM`);
+  console.log(`smoke:aot: ${PATHS.length} chemins identiques à Node, PORT lu dans .env, arrêt propre sur SIGTERM`);
 }
 
 function stop({ child }) {

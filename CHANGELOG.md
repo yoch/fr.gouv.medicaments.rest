@@ -7,6 +7,10 @@ et ce projet adhère au [Semantic Versioning](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+### Corrigé
+
+- Exécutable Bun AOT : le `.env` du répertoire courant est de nouveau chargé (`--compile-autoload-dotenv`). Avec `--aot`, Bun 1.5.0 désactive ce chargement par défaut : l'exécutable 1.9.0 ignorait le `.env` de production, écoutait sur le port 3000 et perdait les options `LOAD_*`. `smoke:aot` ne passe plus le port de l'exécutable que par un `.env`, pour vérifier ce chargement.
+
 ### Modifié
 
 - Intégration continue : `knip` vérifie les fichiers, exports et dépendances inutilisés. Deux exports internes de `disponibiliteService` qui n'étaient importés nulle part sont retirés.
