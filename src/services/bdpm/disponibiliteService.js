@@ -237,9 +237,7 @@ function getDisponibiliteAlertById(alertId) {
 
 module.exports = {
   selectRuptureIndices,
-  selectAlertRuptureIndices,
   listDisponibilitePage,
   listDisponibiliteAlerts,
-  getDisponibiliteAlertById,
-  DISPONIBILITE_ALERTS_Q_CIS_LIMIT
+  getDisponibiliteAlertById
 };

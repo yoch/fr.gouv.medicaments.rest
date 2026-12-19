@@ -7,6 +7,10 @@ et ce projet adhère au [Semantic Versioning](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+### Modifié
+
+- Intégration continue : `knip` vérifie les fichiers, exports et dépendances inutilisés. Deux exports internes de `disponibiliteService` qui n'étaient importés nulle part sont retirés.
+
 ## [1.9.0] - 2026-12-19
 
 ### Ajouté

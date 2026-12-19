@@ -6,8 +6,7 @@
   ],
   "project": ["src/**/*.js", "scripts/**/*.js"],
   "ignore": [
-    "scripts/benchmark/*.js",
-    "scripts/memory/profile-*.js"
+    "scripts/benchmark/*.js"
   ],
   "ignoreFiles": [
     "src/routes/medicaments/disabled.js"
