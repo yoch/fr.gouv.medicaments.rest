@@ -7,6 +7,8 @@ et ce projet adhère au [Semantic Versioning](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+## [1.9.0] - 2026-12-19
+
 ### Ajouté
 
 - Exécutable autonome compilé avec Bun `--compile --aot` (Bun 1.5.0 ou plus récent ; le chemin Node ne change pas) : `npm run build:aot` produit `dist/medicaments-api` et `dist/7za`, `npm run smoke:aot` compare ses réponses à celles de `node src/server.js` sur les mêmes données. Déploiement sous PM2 avec `ecosystem.aot.config.js`. Voir `docs/BUN_AOT.md`.
