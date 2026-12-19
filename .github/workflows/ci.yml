@@ -71,6 +71,9 @@ jobs:
       - name: Install dependencies cleanly from lockfile
         run: npm ci
 
+      - name: Check unused files, exports and dependencies (knip)
+        run: npx knip
+
       - name: Run fast Jest suites (fixtures, Markdown, runtime)
         run: npm test
 
