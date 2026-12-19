@@ -43,6 +43,7 @@ const config = require('../config');
 const state = require('./bdpm/state');
 const { exportBdpmSearchIndexes, exportBdpmCorpusDocuments } = require('./bdpm/exportApi');
 const { onCorpusCleared, onCorpusLoaded } = require('../search/conceptStore');
+const { mtimeIso } = require('../utils/fileTimestamp');
 
 const DATA_DIR = config.dataDir;
 
@@ -133,7 +134,7 @@ async function loadDataGeneration() {
   }
   corpus.substances = rows;
   searchIndexes.substances = index;
-  metadata.last_updated = stats.mtime.toISOString();
+  metadata.last_updated = mtimeIso(stats);
   loadMemoryMark('bdpm_after_substances', { rows: rowCount(corpus.substances) });
 
   buildCisIndexes();
