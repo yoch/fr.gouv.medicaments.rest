@@ -1,6 +1,6 @@
 'use strict';
 
-/** Schémas BDPM — ordre = colonnes CSV / champs API (alignement fichier gouv obligatoire).
+/** Champs exposés par les modèles BDPM.
  *  Pour réduire la RAM sans casser le parsing, voir corpusLightProfile (omitStoredFields). */
 const BDPM_SCHEMAS = {
   specialites: [
@@ -33,6 +33,12 @@ const BDPM_SCHEMAS = {
   substances: ['code', 'denomination', 'medicaments_count']
 };
 
+// Ordre physique du TSV. Les trois colonnes MITM intermédiaires restent hors API.
+const BDPM_TSV_COLUMNS = {
+  ...BDPM_SCHEMAS,
+  mitm: ['cis', 'code_atc', 'denomination', null, null, null, 'lien_fi']
+};
+
 /** Schémas vétérinaires — tableaux imbriqués en slot (référence Array). */
 const VET_SCHEMAS = {
   medicaments: [
@@ -45,5 +51,6 @@ const VET_SCHEMAS = {
 
 module.exports = {
   BDPM_SCHEMAS,
+  BDPM_TSV_COLUMNS,
   VET_SCHEMAS
 };

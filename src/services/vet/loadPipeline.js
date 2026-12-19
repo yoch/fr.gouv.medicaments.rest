@@ -33,6 +33,7 @@ const config = require('../../config');
 const { VET_INDEX_SPECS } = require('../../search/indexSpecs');
 const { onCorpusCleared, onCorpusLoaded } = require('../../search/conceptStore');
 const state = require('./state');
+const { mtimeIso } = require('../../utils/fileTimestamp');
 
 const { corpus, metadata, searchIndexes } = state;
 
@@ -337,7 +338,7 @@ async function loadVetDataGeneration() {
   if (dateJeu) {
     metadata.last_updated = new Date(dateJeu).toISOString();
   } else {
-    metadata.last_updated = fs.statSync(productsPath).mtime.toISOString();
+    metadata.last_updated = mtimeIso(fs.statSync(productsPath));
   }
 
   const medicamentFields = VET_INDEX_SPECS.medicaments.fields;

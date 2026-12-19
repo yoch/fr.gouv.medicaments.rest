@@ -92,6 +92,11 @@ const SINGLE_DOSAGE_RE = new RegExp(
   'gi'
 );
 
+const GLUED_UNIT_RE = new RegExp(
+  `([a-zà-öø-ÿ]{2,})(\\d+(?:[.,]\\d+)?\\s*(?:${UNIT_PATTERN})(?=$|[\\s),;+/]))`,
+  'gi'
+);
+
 // Délimiteurs (zone d'usage privé Unicode) d'un composé de dosage conservé tel quel
 const KEPT_OPEN = '\uE000';
 const KEPT_CLOSE = '\uE001';
@@ -105,10 +110,7 @@ function normalizeGluedUnits(text) {
     return `${num.replace(/[\s\u00a0.]/g, '')} ${u}`;
   });
   // Séparer nom collé à un dosage avec unité ('esoméprazole40mg', 'doliprane1g')
-  s = s.replace(
-    new RegExp(`([a-zà-öø-ÿ]{2,})(\\d+(?:[.,]\\d+)?\\s*(?:${UNIT_PATTERN})(?=$|[\\s),;+/]))`, 'gi'),
-    '$1 $2'
-  );
+  s = s.replace(GLUED_UNIT_RE, '$1 $2');
   // Séparer nom collé à un dosage numérique 2-4 chiffres sans unité ('doliprane1000', 'ibuprofene400')
   s = s.replace(/([a-zà-öø-ÿ]{3,})(\d{2,4}(?:[.,]\d+)?(?=$|\s))/gi, '$1 $2');
   return s;

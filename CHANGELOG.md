@@ -7,9 +7,24 @@ et ce projet adhère au [Semantic Versioning](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+### Ajouté
+
+- Exécutable autonome compilé avec Bun `--compile --aot` (Bun 1.5.0 ou plus récent ; le chemin Node ne change pas) : `npm run build:aot` produit `dist/medicaments-api` et `dist/7za`, `npm run smoke:aot` compare ses réponses à celles de `node src/server.js` sur les mêmes données. Déploiement sous PM2 avec `ecosystem.aot.config.js`. Voir `docs/BUN_AOT.md`.
+- Variable d'environnement `SEVEN_ZIP_PATH` : binaire `7za` à utiliser pour extraire l'archive vétérinaire (défaut : celui de `7zip-bin` sous Node, celui posé à côté de l'exécutable compilé).
+
+### Corrigé
+
+- `last_updated` (`GET /health`, métadonnées des réponses) et `data_last_updated_at` (alertes de disponibilité) sont tronqués à la milliseconde. Node arrondissait la date de modification du fichier et Bun la tronque : l'exécutable compilé pouvait annoncer 1 ms de moins que Node.
+- Le lien de la fiche MITM provient de la septième colonne du fichier officiel.
+- Les mises à jour BDPM invalides sont rejetées avant remplacement. L’API signale les fichiers concernés dans `GET /health` et conserve les données valides.
+
 ### Modifié
 
-- Dépendances directes : `express-rate-limit` 8.7.6, `helmet` 8.3.1 et `knip` 6.56.2.
+- Le chargement BDPM lit les fichiers tabulés par blocs et indexe chaque ligne directement pour accélérer le démarrage.
+- `csv-parse` devient une dépendance de développement : le serveur ne l'utilise plus. Le benchmark `benchmark:csv-loading` est retiré.
+- Dans l'exécutable compilé, `DATA_DIR` est obligatoire : le défaut `<dépôt>/data` désignerait le dossier de la machine de build.
+- Dépendances directes : `@yoch/frozenminisearch` 1.14.0, `express-rate-limit` 8.7.6, `helmet` 8.3.1 et `knip` 6.56.2. FrozenMiniSearch 1.14.0 accélère la recherche (moteur des requêtes texte) et publie sa source typée derrière la condition d'export `"aot"` : `npm run build:aot` exige désormais que l'exécutable la compile.
+- Intégration continue : le job `aot-build` (exécutable Bun) devient bloquant, sur Bun 1.5.x.
 
 ### Sécurité
 

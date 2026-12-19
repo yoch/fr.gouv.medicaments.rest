@@ -9,6 +9,7 @@ const swaggerUi = require('swagger-ui-express');
 
 const { version } = require('../package.json');
 const config = require('./config');
+const bdpm = require('./services/bdpm/state');
 const { getMetadata } = require('./services/dataLoader');
 const { getRuntimeConfig } = require('./runtimeConfig');
 const { memoryUsageMb } = require('./utils/processMemory');
@@ -33,6 +34,10 @@ function healthHandler(req, res) {
     reload_strategy: config.reloadStrategy,
     uptime_seconds: Math.floor(process.uptime())
   };
+
+  if (bdpm.downloadWarnings.size || bdpm.loadWarnings.size) {
+    responseData.bdpm_warnings = Object.fromEntries([...bdpm.loadWarnings, ...bdpm.downloadWarnings]);
+  }
 
   if (pretty === 'true' || pretty === '1') {
     res.set('Content-Type', 'application/json; charset=utf-8');
