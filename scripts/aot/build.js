@@ -4,7 +4,7 @@
 /**
  * Construit l'exécutable autonome du serveur avec Bun `--compile --aot`.
  *
- *   npm run build:aot   # dist/medicaments-api + dist/7za ; passe --require-aot, qui échoue
+ *   npm run build:aot   # dist/medicaments-api ; passe --require-aot, qui échoue
  *                       # si FrozenMiniSearch n'est pas compilé depuis sa source typée
  *   node scripts/aot/build.js   # même build, sans exiger la source typée
  *
@@ -14,7 +14,7 @@
  *   (PORT, LOAD_*…), sans écraser l'environnement. Avec --aot, Bun 1.5.0 le désactive par
  *   défaut : sans cette option, le .env de production est ignoré en silence.
  * - `--define process.env.MEDICAMENTS_STANDALONE="1"` : src/config.js exige alors DATA_DIR
- *   et cherche 7za à côté de l'exécutable.
+ *   ; l'extraction vétérinaire n'y prend pas le 7za de 7zip-bin (chemin de la machine de build).
  * - `--define process.env.NODE_ENV="production"` : Bun remplace `process.env.NODE_ENV` par
  *   une constante au build (« development » par défaut, bien que l'aide dise que --compile
  *   implique --production ; vérifié sur 1.4.6-canary.1+736fe1187). Express et src/config.js
@@ -25,8 +25,8 @@
  *   de node_modules restent ceux de la machine de build : sans ces assets, `/` répond 404
  *   et Swagger UI reçoit sa page HTML à la place de son CSS et de son JS, dès que le
  *   checkout n'est plus là.
- * - 7za (7zip-bin) est copié à côté de l'exécutable : un binaire embarqué ne peut pas
- *   être lancé avec execFile.
+ * - 7-Zip n'est ni embarqué (un binaire embarqué ne peut pas être lancé avec execFile) ni
+ *   copié : l'hôte installe le paquet système 7zip (7za dans le PATH) ou définit SEVEN_ZIP_PATH.
  * - Si @yoch/frozenminisearch expose la condition d'export "aot", `bun build --compile --aot`
  *   la choisit seul et compile la bibliothèque avec ses types (sans --conditions). Avec une
  *   version qui ne l'expose pas, le build passe mais compile le JavaScript non typé
@@ -123,11 +123,9 @@ if (!library.some((input) => input.endsWith(aotSource))) {
   console.warn(`build:aot: attention : ${message}`);
 }
 
-const sevenZip = require('7zip-bin').path7za;
-const sevenZipOut = path.join(outDir, '7za');
-fs.copyFileSync(sevenZip, sevenZipOut);
-fs.chmodSync(sevenZipOut, 0o755);
+// Ancien 7za copié par les builds précédents : l'exécutable utilise désormais le 7-Zip du système.
+fs.rmSync(path.join(outDir, '7za'), { force: true });
 
 const sizeMb = (fs.statSync(outfile).size / 1e6).toFixed(1);
 const revision = spawnSync('bun', ['--revision'], { encoding: 'utf8' }).stdout.trim();
-console.log(`build:aot: ${path.relative(root, outfile)} (${sizeMb} Mo, Bun ${revision}) et ${path.relative(root, sevenZipOut)}`);
+console.log(`build:aot: ${path.relative(root, outfile)} (${sizeMb} Mo, Bun ${revision})`);

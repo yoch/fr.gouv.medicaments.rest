@@ -16,7 +16,7 @@ describe('config de l\'exécutable compilé', () => {
     return require('../src/config');
   }
 
-  it('sous Node, garde les défauts relatifs au dépôt et le 7za de 7zip-bin', () => {
+  it('sous Node, garde les défauts relatifs au dépôt', () => {
     delete process.env.MEDICAMENTS_STANDALONE;
     delete process.env.DATA_DIR;
     delete process.env.SEVEN_ZIP_PATH;
@@ -35,7 +35,7 @@ describe('config de l\'exécutable compilé', () => {
     expect(() => loadConfig()).toThrow(/DATA_DIR est obligatoire/);
   });
 
-  it('cherche 7za à côté de l\'exécutable par défaut', () => {
+  it('ne fixe pas de 7za par défaut (7-Zip du système)', () => {
     process.env.MEDICAMENTS_STANDALONE = '1';
     process.env.DATA_DIR = '/srv/medicaments/data';
     delete process.env.VET_DATA_DIR;
@@ -46,7 +46,7 @@ describe('config de l\'exécutable compilé', () => {
     expect(config.standalone).toBe(true);
     expect(config.dataDir).toBe('/srv/medicaments/data');
     expect(config.vetDataDir).toBe(path.join('/srv/medicaments/data', 'veterinaires'));
-    expect(config.sevenZipPath).toBe(path.join(path.dirname(process.execPath), '7za'));
+    expect(config.sevenZipPath).toBeNull();
   });
 
   it('respecte SEVEN_ZIP_PATH', () => {
