@@ -9,7 +9,7 @@ et ce projet adhère au [Semantic Versioning](https://semver.org/lang/fr/).
 
 ### Ajouté
 
-- Exécutable autonome compilé avec Bun `--compile --aot` (Bun 1.5.0 ou plus récent ; le chemin Node ne change pas) : `npm run build:aot` produit `dist/medicaments-api` et `dist/7za`, `npm run smoke:aot` compare ses réponses à celles de `node src/server.js` sur les mêmes données. Déploiement par l'unité systemd `deploy/medicaments-api.service` (recommandé) ou par `ecosystem.aot.config.js` (PM2). Voir `docs/BUN_AOT.md`.
+- Exécutable autonome compilé avec Bun `--compile --aot` (Bun 1.5.0 ou plus récent ; le chemin Node ne change pas) : `npm run build:aot` produit `dist/medicaments-api` et `dist/7za`, `npm run smoke:aot` compare ses réponses à celles de `node src/server.js` sur les mêmes données. Déploiement sous PM2 avec `ecosystem.aot.config.js`. Voir `docs/BUN_AOT.md`.
 - Variable d'environnement `SEVEN_ZIP_PATH` : binaire `7za` à utiliser pour extraire l'archive vétérinaire (défaut : celui de `7zip-bin` sous Node, celui posé à côté de l'exécutable compilé).
 
 ### Corrigé

@@ -1,10 +1,6 @@
 /**
- * Variante PM2 pour l'exécutable compilé (npm run build:aot), pendant la transition.
- *
- * Cible recommandée : l'unité systemd deploy/medicaments-api.service, qui n'a besoin ni
- * de Node ni de PM2 sur l'hôte (voir docs/BUN_AOT.md, « Déploiement »). Cette variante
- * garde les habitudes PM2 (logs, `pm2 save`) tant que Node reste installé pour le retour
- * arrière.
+ * Déploiement PM2 de l'exécutable compilé (npm run build:aot), comme les autres
+ * applications de l'hôte (voir docs/BUN_AOT.md, « Déploiement »).
  *
  * L'exécutable est lancé directement (`interpreter: 'none'`). Il charge .env depuis `cwd`
  * (racine du dépôt) sans écraser les variables ci-dessous ; NODE_ENV est fixé au build.

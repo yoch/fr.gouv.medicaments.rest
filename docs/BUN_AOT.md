@@ -1,6 +1,6 @@
 # Exécutable compilé avec Bun `--compile --aot`
 
-Ce document décrit comment construire, vérifier et déployer le serveur sous forme d'exécutable autonome. Les mesures de débit et de mémoire sont dans [BUN_AOT_EVALUATION.md](BUN_AOT_EVALUATION.md), relevées sur Bun 1.4.4-canary. L'état ci-dessous a été vérifié sur `1.4.6-canary.1+736fe1187` (27/11/2026), sans nouvelle mesure de temps.
+Ce document décrit comment construire, vérifier et déployer le serveur sous forme d'exécutable autonome. Les mesures de débit et de mémoire sont dans [BUN_AOT_EVALUATION.md](BUN_AOT_EVALUATION.md), relevées sur Bun 1.4.4-canary. L'état ci-dessous a été vérifié le 19/12/2026 avec Bun 1.5.0 (`9749a871a`), sous macOS arm64, sous Linux x86_64 (Ubuntu 24.04) et sur la machine cible. Les passes `--explain` et le tableau des bugs datent de `1.4.6-canary.1+736fe1187`.
 
 Le chemin Node ne change pas : `npm start`, `ecosystem.config.js` et les tests Jest restent la référence. L'exécutable s'y ajoute sans rien remplacer.
 
@@ -8,8 +8,8 @@ Le chemin Node ne change pas : `npm start`, `ecosystem.config.js` et les tests J
 
 ```bash
 npm ci
-npm run build:aot                  # dist/medicaments-api + dist/7za
-npm run build:aot -- --require-aot # échoue si FrozenMiniSearch n'est pas compilé avec ses types
+npm run build:aot            # dist/medicaments-api + dist/7za ; échoue si FrozenMiniSearch n'est pas compilé avec ses types
+node scripts/aot/build.js    # même build, sans cette exigence
 ```
 
 `scripts/aot/build.js` lance `bun build --compile --aot --trim --trim-locales=fr`, avec deux constantes de build :
@@ -17,11 +17,11 @@ npm run build:aot -- --require-aot # échoue si FrozenMiniSearch n'est pas compi
 | Constante | Effet |
 |-----------|-------|
 | `process.env.MEDICAMENTS_STANDALONE="1"` | `src/config.js` exige `DATA_DIR` et cherche `7za` à côté de l'exécutable. |
-| `process.env.NODE_ENV="production"` | Bun remplace `process.env.NODE_ENV` par une constante au build. Sans cette option, la constante vaut `development`, bien que l'aide dise que `--compile` implique `--production`. Express et `src/config.js` lisent cette constante : le `NODE_ENV` de l'environnement d'exécution est ignoré. |
+| `process.env.NODE_ENV="production"` | Bun remplace `process.env.NODE_ENV` par une constante au build. Depuis Bun 1.5.0, `--compile` la fixe déjà à `production` ; l'option la rend explicite (avant, elle valait `development`). Express et `src/config.js` lisent cette constante : le `NODE_ENV` de l'environnement d'exécution est ignoré. |
 
-Le script vérifie dans le metafile que `@yoch/frozenminisearch` est compilé depuis `dist/aot/index.aot.ts`. Cette source typée est publiée derrière la condition d'export `"aot"`, que `bun build --compile --aot` choisit seul, aussi pour `require` : `--conditions=aot` n'est plus nécessaire. Avec une version du paquet sans cette condition, le build passe mais compile le JavaScript non typé de la bibliothèque, ce qui rend la recherche plus lente (−45 à −55 % mesurés dans l'évaluation). Le script affiche alors un avertissement, et `--require-aot` en fait une erreur.
+Le script vérifie dans le metafile que `@yoch/frozenminisearch` est compilé depuis `dist/aot/index.aot.ts`. Cette source typée est publiée derrière la condition d'export `"aot"`, que `bun build --compile --aot` choisit seul, aussi pour `require` : `--conditions=aot` n'est plus nécessaire. Avec une version du paquet sans cette condition, le build passe mais compile le JavaScript non typé de la bibliothèque, ce qui rend la recherche plus lente (−45 à −55 % mesurés dans l'évaluation). `node scripts/aot/build.js` affiche alors un avertissement ; `npm run build:aot` passe `--require-aot`, qui en fait une erreur. FrozenMiniSearch publie cette condition depuis la 1.14.0.
 
-`--asset` embarque `public/` (la page d'accueil) et les cinq fichiers de `swagger-ui-dist` que sert `/api-docs/` (CSS, bundles, favicons, ~2 Mo). Dans l'exécutable, `__dirname` et les chemins de `node_modules` restent ceux de la machine de build. Sans ces assets, une fois le checkout absent, `/` répond 404 et Swagger UI reçoit sa page HTML à la place de son CSS et de son JS. L'exécutable fait 74,5 Mo.
+`--asset` embarque `public/` (la page d'accueil) et les cinq fichiers de `swagger-ui-dist` que sert `/api-docs/` (CSS, bundles, favicons, ~2 Mo). Dans l'exécutable, `__dirname` et les chemins de `node_modules` restent ceux de la machine de build. Sans ces assets, une fois le checkout absent, `/` répond 404 et Swagger UI reçoit sa page HTML à la place de son CSS et de son JS. L'exécutable fait 77,0 Mo sous Linux x86_64 et 70,6 Mo sous macOS arm64. Sous Linux, le build monte à ~360 Mo de mémoire (~560 Mo sous macOS) : sur un hôte où la mémoire est juste, construire ailleurs et copier `dist/medicaments-api` et `dist/7za`.
 
 `7za` (de `7zip-bin`) est copié à côté de l'exécutable. Un binaire embarqué ne peut pas être lancé avec `execFile`.
 
@@ -33,13 +33,17 @@ DATA_DIR=/chemin/data VET_DATA_DIR=/chemin/data/veterinaires npm run smoke:aot
 
 `scripts/aot/smoke.js` démarre l'exécutable et `node src/server.js` sur deux ports libres. Chaque serveur reçoit sa propre copie des données (`DATA_DIR` n'est jamais modifié) et un répertoire courant vide, pour qu'aucun `.env` ne s'applique. Le script compare ensuite statut et corps sur 16 chemins : `/`, Swagger et son CSS, `/health`, `/config`, recherches exacte, floue, accentuée et par CIP, disponibilités, vétérinaire, erreurs 400 et 404. Les horodatages du moment, la mémoire et l'uptime sont ignorés. Avec des données de plus de 25 jours, chaque serveur les télécharge à nouveau dans sa copie : l'intervalle maximal est de 596 h.
 
-Résultat sur `736fe1187` avec les données du 15/11/2026 : **16 chemins identiques à Node**, et la lib est bien compilée depuis la source typée.
+Résultat sur Bun 1.5.0 : **16 chemins identiques à Node**, sous macOS (données du 17/12/2026) et sous Linux x86_64 (données de production du 19/12/2026, six passages), avec la lib compilée depuis sa source typée. `last_updated` est construit depuis `Math.floor(stats.mtimeMs)` : Node arrondit `stats.mtime` à la milliseconde et Bun le tronque, ce qui donnait 1 ms d'écart une fois sur deux sous Linux. Le smoke test lance deux serveurs à la fois (~500 Mo) : sur un hôte où la mémoire est juste, le lancer sur la machine de build.
 
 Lancé depuis le checkout de build, le smoke test ne voit pas un asset manquant, puisque les chemins embarqués existent aussi sur le disque. Pour vérifier l'exécutable tel qu'il sera déployé : copier le dépôt (`git ls-files` et `node_modules`), y lancer `npm run build:aot`, sortir `dist/medicaments-api` et `dist/7za`, supprimer la copie, puis démarrer l'exécutable et interroger `/`, `/api-docs/swagger-ui.css` et une recherche. C'est ainsi qu'a été vérifiée la version actuelle.
 
-- Le binaire est prêt en ~19 s, chargement BDPM compris.
-- Il s'arrête sur SIGTERM.
-- Sa RSS au repos après chargement est de 215 Mo, contre 255 Mo pour Node. C'est une lecture ponctuelle, pas une mesure.
+Sur la machine cible (Ubuntu 24.04, 2 vCPU, 1,9 Go de RAM partagés avec d'autres applications), le 19/12/2026, avec le `.env` de production et une copie de ses données :
+
+- `/health` répond 5,1 s après le lancement, et la recherche vétérinaire 5,2 s.
+- Les données vétérinaires supprimées sont retéléchargées, puis extraites par le `7za` voisin. Un fichier BDPM supprimé est retéléchargé et converti en UTF-8 par `iconv`.
+- Les trois recherches comparées donnent le même top 10 que la production (Node, 1.8.0).
+- `node_env` vaut `production`, et le serveur s'arrête proprement sur SIGTERM.
+- RSS : 231 Mo, 20 s après le chargement, contre 175 Mo pour le Node de production, qui tournait depuis plus d'une heure. C'est une lecture ponctuelle, pas une mesure : à suivre après la bascule.
 
 ## Ce que l'exécutable demande à l'hôte
 
@@ -49,41 +53,27 @@ Lancé depuis le checkout de build, le smoke test ne voit pas un asset manquant,
 - **Configuration** : variables d'environnement, ou `.env` du répertoire courant. L'exécutable charge ce `.env` sans écraser les variables déjà définies. `--env-file` n'existe pas pour l'exécutable.
 - **Mémoire virtuelle** : ~38 Go d'adresses réservées. Ne pas poser `ulimit -v` ni `LimitAS`.
 
-Ni Node ni Bun ne sont nécessaires à l'exécution.
+L'exécutable n'a besoin ni de Node ni de Bun ; seul le démon PM2 utilise Node.
 
 ## Déploiement
 
-**Recommandation : systemd** ([deploy/medicaments-api.service](../deploy/medicaments-api.service)), avec [deploy/medicaments-api.env.example](../deploy/medicaments-api.env.example) pour l'environnement. [ecosystem.aot.config.js](../ecosystem.aot.config.js) sert pour la transition sous PM2.
+Sous PM2, avec [ecosystem.aot.config.js](../ecosystem.aot.config.js), comme les autres applications de l'hôte. L'exécutable est lancé directement (`interpreter: 'none'`). PM2 le relance au démarrage de la machine (`pm2 startup`) et après une sortie de `RELOAD_STRATEGY=restart` (`autorestart: true`).
 
-| Critère | systemd | PM2 (`ecosystem.aot.config.js`) |
-|---------|---------|---------------------------------|
-| Dépendances de l'hôte | aucune | Node, pour le démon PM2 |
-| `RELOAD_STRATEGY=restart` (sortie code 0) | `Restart=always` | `autorestart: true` |
-| Logs | journald, rotation incluse | fichiers PM2, rotation à configurer (`pm2-logrotate`) |
-| Limite mémoire | `MemoryHigh` / `MemoryMax` (cgroup, immédiat) | `max_memory_restart` (sondage toutes les 30 s) |
-| Durcissement | `ProtectSystem=strict`, `ReadWritePaths` sur les données, `PrivateTmp` | aucun |
-| Retour arrière vers Node | `systemctl disable --now`, puis `pm2 start ecosystem.config.js` | `pm2 delete`, puis `pm2 start ecosystem.config.js` |
+- **Un seul processus** tient le port 3100 : les configurations Node et AOT portent le même nom, `medicaments-api`.
+- **Arrêt** : le serveur se ferme proprement sur SIGTERM et SIGINT. Pendant un redémarrage, Apache répond en erreur jusqu'à la fin du chargement BDPM, comme sous Node.
+- **Mémoire** : dimensionner sur le pic sous charge (~400 Mo dans l'évaluation), pas sur le plateau. PM2 ne pose pas de limite stricte : `max_memory_restart` relève la mémoire périodiquement et redémarre après le dépassement.
+- **Logs** : fichiers PM2, rotation avec `pm2-logrotate`.
 
-Le binaire supprime le besoin de Node à l'exécution, mais PM2 le réintroduit. systemd apporte aussi ce que PM2 n'offre pas ici : limite mémoire immédiate, durcissement, journal. PM2 reste utile pendant la transition, tant que Node est installé pour le retour arrière et que l'exploitation garde ses habitudes. Avis concordant demandé à Codex.
-
-Points communs aux deux :
-
-- **Un seul superviseur** doit tenir le port 3100 : retirer l'API de la liste PM2 (`pm2 delete medicaments-api && pm2 save`) avant d'activer l'unité.
-- **Pas d'arrêt gracieux** : le serveur n'intercepte ni SIGTERM ni SIGINT, comme sous Node. Les requêtes en cours sont coupées, et Apache répond en erreur pendant chaque redémarrage (chargement BDPM avant l'écoute), comme aujourd'hui.
-- **Mémoire** : dimensionner sur le pic sous charge (~400 Mo dans l'évaluation), pas sur le plateau. L'unité pose `MemoryHigh=600M` et `MemoryMax=900M`, à ajuster sur la machine cible.
-
-### Bascule systemd
+### Bascule
 
 ```bash
-npm ci && npm run build:aot -- --require-aot
-DATA_DIR=/srv/medicaments/data npm run smoke:aot   # sur une copie des données
-# voir l'en-tête de deploy/medicaments-api.service pour l'installation
-pm2 delete medicaments-api && pm2 save
-sudo systemctl enable --now medicaments-api
+npm ci && npm run build:aot     # ou copier dist/ depuis la machine de build
+pm2 delete medicaments-api
+pm2 start ecosystem.aot.config.js && pm2 save
 curl -sS http://127.0.0.1:3100/health
 ```
 
-Retour arrière : `sudo systemctl disable --now medicaments-api`, puis `pm2 start ecosystem.config.js && pm2 save`.
+Retour arrière : `pm2 delete medicaments-api`, puis `pm2 start ecosystem.config.js && pm2 save`.
 
 ## Passe `--explain` (`736fe1187`)
 
@@ -100,7 +90,7 @@ Les issues ci-dessous ont été rapportées depuis `@yoch/frozenminisearch` ; le
 
 | Problème | État sur `736fe1187` | Effet ici | Mitigation |
 |----------|----------------------|-----------|------------|
-| `NODE_ENV` figé à `development` malgré « `--compile` implies `--production` » | Reproduit (non encore rapporté) | `node_env: development` dans `/config`, Express en mode développement | `--define process.env.NODE_ENV="production"` dans `build:aot` ; le smoke test compare `/config`. |
+| `NODE_ENV` figé à `development` malgré « `--compile` implies `--production` » | Corrigé dans Bun 1.5.0 (`production`) | `node_env: development` dans `/config`, Express en mode développement | `--define process.env.NODE_ENV="production"` dans `build:aot` ; le smoke test compare `/config`. |
 | oven-sh/bun#47920 : `node:zlib` alourdit `--trim` | Reproduit (+14 Mio) | Taille seulement | Accepté (le serveur utilise zlib). |
 | oven-sh/bun#48145 : `crc32` de `node:zlib` en appel indirect | Reproduit | E/S binaires seulement, non utilisées par le serveur | Aucune. |
 | oven-sh/bun#48283 : `Map` / tri plus lents depuis la réécriture du compilateur | Retrouvé en microbenchmark (`ed4363334`), non re-mesuré | Chemin de recherche | `matchInfo: false` déjà passé (`src/utils/corpusSearch.js`). En dernier recours : `bun build --compile --no-aot`. |
@@ -108,8 +98,6 @@ Les issues ci-dessous ont été rapportées depuis `@yoch/frozenminisearch` ; le
 
 Échappatoire générale : si une version de Bun compile mal la bibliothèque ou le serveur, `bun build --compile --no-aot` produit un exécutable JIT avec les mêmes constantes. `--conditions` ne peut pas retirer la condition `"aot"`.
 
-## Avant la mise en production
+## Après la bascule
 
-- Monter `@yoch/frozenminisearch` vers la version qui publie la condition `"aot"`, puis utiliser `--require-aot`. La 1.13.0 publiée sur npm ne l'a pas ; cette branche a été validée avec un tarball local de yoch/frozenminisearch#31 installé sans `--save`.
-- Rejouer `npm run test:integration` et les mesures de l'évaluation sur la machine cible.
-- Exercer une vraie mise à jour des données vétérinaires (téléchargement, puis extraction par `7za`) avec l'exécutable.
+- Suivre la RSS au repos et le pic sous charge sur la machine cible, et rejouer si besoin les mesures de débit de l'évaluation.
