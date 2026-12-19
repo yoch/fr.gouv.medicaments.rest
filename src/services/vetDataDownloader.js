@@ -3,7 +3,6 @@ const path = require('path');
 const os = require('os');
 const { execFile } = require('child_process');
 const { promisify } = require('util');
-const sevenBin = require('7zip-bin');
 const { shouldRecheckFile } = require('../utils/remoteFileProbe');
 const { describeError } = require('../utils/httpErrors');
 const config = require('../config');
@@ -35,34 +34,64 @@ const HTTP_HEADERS = {
   'User-Agent': 'Mozilla/5.0 (compatible; fr.gouv.medicaments.rest/1.1)'
 };
 
-async function ensure7zipExecutable() {
-  const configured = config.sevenZipPath;
-  if (!configured) {
-    const bin = sevenBin.path7za;
-    if (!fs.existsSync(bin)) {
-      throw new Error(`Binaire 7za introuvable: ${bin}`);
-    }
-    // Le binaire livré par 7zip-bin perd parfois son bit x à l'installation.
-    await fs.chmod(bin, 0o755);
-    return bin;
-  }
-  // Chemin configuré (SEVEN_ZIP_PATH, ou 7za à côté de l'exécutable compilé) : utilisé tel
-  // quel, éventuellement en lecture seule, donc seulement vérifié.
-  if (!path.isAbsolute(configured)) {
-    throw new Error(`SEVEN_ZIP_PATH doit être un chemin absolu: ${configured}`);
-  }
+// 7-Zip système, cherché dans le PATH : `7za` (paquets Debian/Ubuntu 7zip et p7zip), puis
+// `7zz` (7-Zip officiel, Homebrew sevenzip). Même syntaxe `x -y -o<dir>` pour les deux.
+const SYSTEM_7ZIP_NAMES = ['7za', '7zz'];
+
+async function isExecutableFile(file) {
   try {
-    await fs.access(configured, fs.constants.X_OK);
+    await fs.access(file, fs.constants.X_OK);
+    return (await fs.stat(file)).isFile();
   } catch {
+    return false;
+  }
+}
+
+async function findSystem7zip(searchPath = process.env.PATH || '') {
+  const dirs = searchPath.split(path.delimiter).filter((dir) => dir && path.isAbsolute(dir));
+  for (const name of SYSTEM_7ZIP_NAMES) {
+    for (const dir of dirs) {
+      const candidate = path.join(dir, name);
+      if (await isExecutableFile(candidate)) return candidate;
+    }
+  }
+  return null;
+}
+
+/**
+ * Binaire 7-Zip à utiliser : SEVEN_ZIP_PATH, sinon un 7-Zip système du PATH, sinon (sous Node
+ * seulement) celui de `7zip-bin`, figé en 16.02 et gardé pour le développement.
+ */
+async function resolve7zip() {
+  const configured = config.sevenZipPath;
+  if (configured) {
+    if (!path.isAbsolute(configured)) {
+      throw new Error(`SEVEN_ZIP_PATH doit être un chemin absolu: ${configured}`);
+    }
+    // Utilisé tel quel, éventuellement en lecture seule, donc seulement vérifié.
+    if (!(await isExecutableFile(configured))) {
+      throw new Error(`Binaire 7za introuvable ou non exécutable: ${configured} (SEVEN_ZIP_PATH)`);
+    }
+    return configured;
+  }
+  const system = await findSystem7zip();
+  if (system) return system;
+  if (config.standalone) {
     throw new Error(
-      `Binaire 7za introuvable ou non exécutable: ${configured} (SEVEN_ZIP_PATH, ou 7za à côté de l'exécutable compilé)`
+      'Binaire 7za introuvable ou non exécutable : installer le paquet système 7zip (7za dans le PATH) ou définir SEVEN_ZIP_PATH'
     );
   }
-  return configured;
+  const bin = require('7zip-bin').path7za;
+  if (!fs.existsSync(bin)) {
+    throw new Error(`Binaire 7za introuvable: ${bin}`);
+  }
+  // Le binaire livré par 7zip-bin perd parfois son bit x à l'installation.
+  await fs.chmod(bin, 0o755);
+  return bin;
 }
 
 async function extractArchive(archivePath, destDir) {
-  const bin = await ensure7zipExecutable();
+  const bin = await resolve7zip();
   await fs.ensureDir(destDir);
   await execFileAsync(bin, ['x', '-y', `-o${destDir}`, archivePath]);
 }
@@ -111,7 +140,7 @@ async function processRemoteFile({ filename, url, metadata, extract = false }) {
 
     // Vérifier 7za avant de télécharger : une archive enregistrée sans être extraite
     // aurait un hash à jour et ne serait plus jamais extraite.
-    if (extract) await ensure7zipExecutable();
+    if (extract) await resolve7zip();
 
     const fileHash = await downloadFile(url, tempPath, {
       headers: HTTP_HEADERS,
@@ -198,5 +227,7 @@ module.exports = {
   downloadVetDataIfNeeded,
   VET_DATA_DIR,
   PRODUCTS_XML_NAME,
-  DICT_XML_NAME
+  DICT_XML_NAME,
+  findSystem7zip,
+  resolve7zip
 };

@@ -44,7 +44,7 @@
     "csv-parse": "^7.0.3",
     "fast-xml-parser": "^5.12.1",
     "jest": "^30.5.2",
-    "knip": "^6.56.2",
+    "knip": "^6.57.0",
     "supertest": "^7.3.2",
     "swagger-jsdoc": "^6.3.0",
     "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"

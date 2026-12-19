@@ -51,11 +51,10 @@ if (STANDALONE && !process.env.DATA_DIR) {
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, '../data');
 const VET_DATA_DIR = process.env.VET_DATA_DIR || path.join(DATA_DIR, 'veterinaires');
 
-// Binaire 7za d'extraction de l'archive vétérinaire. null = celui de `7zip-bin` (node_modules).
-// L'exécutable compilé cherche par défaut un `7za` posé à côté de lui (copié par build:aot).
-const SEVEN_ZIP_PATH =
-  process.env.SEVEN_ZIP_PATH ||
-  (STANDALONE ? path.join(path.dirname(process.execPath), '7za') : null);
+// Binaire 7-Zip d'extraction de l'archive vétérinaire (chemin absolu). null : vetDataDownloader
+// cherche `7za` puis `7zz` dans le PATH (paquet système 7zip), puis, sous Node seulement, celui
+// de `7zip-bin`.
+const SEVEN_ZIP_PATH = process.env.SEVEN_ZIP_PATH || null;
 
 const config = Object.freeze({
   // Serveur
