@@ -20,6 +20,7 @@ et ce projet adhère au [Semantic Versioning](https://semver.org/lang/fr/).
 
 ### Modifié
 
+- Conversion en UTF-8 des fichiers BDPM téléchargés : `file` et `iconv` sont lancés sans shell, avec un délai (30 s et 120 s), et la sortie d'`iconv` est écrite directement dans le fichier temporaire, sans la garder en mémoire. Si la conversion depuis l'encodage détecté échoue, un second essai part de Windows-1252 ; un arrêt par signal ou un échec de lancement interrompt la conversion. Le fichier n'est remplacé qu'après validation.
 - Le chargement BDPM lit les fichiers tabulés par blocs et indexe chaque ligne directement pour accélérer le démarrage.
 - `csv-parse` devient une dépendance de développement : le serveur ne l'utilise plus. Le benchmark `benchmark:csv-loading` est retiré.
 - Dans l'exécutable compilé, `DATA_DIR` est obligatoire : le défaut `<dépôt>/data` désignerait le dossier de la machine de build.
