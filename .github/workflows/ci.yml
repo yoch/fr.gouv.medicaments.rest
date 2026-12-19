@@ -93,14 +93,13 @@ jobs:
           npm run generate:openapi
           git diff --exit-code src/openapi.generated.json
 
-  # Exécutable Bun --compile --aot (docs/BUN_AOT.md). Non bloquant tant que --aot est
-  # expérimental : un écart de Bun canary ne doit pas bloquer une fusion. Sans corpus sur
-  # ubuntu-latest, on vérifie le build et le refus de démarrer sans DATA_DIR ; la
-  # comparaison complète avec Node (npm run smoke:aot) se lance avec les données.
+  # Exécutable Bun --compile --aot (docs/BUN_AOT.md), sur une version de Bun épinglée.
+  # Sans corpus sur ubuntu-latest, on vérifie le build (FrozenMiniSearch compilé depuis sa
+  # source typée, --require-aot) et le refus de démarrer sans DATA_DIR ; la comparaison
+  # complète avec Node (npm run smoke:aot) se lance avec les données.
   aot-build:
-    name: Bun AOT executable (build, non bloquant)
+    name: Bun AOT executable (build)
     runs-on: ubuntu-latest
-    continue-on-error: true
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -114,8 +113,7 @@ jobs:
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2
         with:
-          # Vérifié sur 1.4.6-canary ; épingler la première version stable qui inclut --aot.
-          bun-version: canary
+          bun-version: '1.5.x'
 
       - name: Install dependencies cleanly from lockfile
         run: npm ci

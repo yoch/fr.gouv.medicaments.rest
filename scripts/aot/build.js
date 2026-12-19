@@ -4,8 +4,9 @@
 /**
  * Construit l'exécutable autonome du serveur avec Bun `--compile --aot`.
  *
- *   npm run build:aot                  # dist/medicaments-api + dist/7za
- *   npm run build:aot -- --require-aot # échoue si FrozenMiniSearch n'est pas compilé typé
+ *   npm run build:aot   # dist/medicaments-api + dist/7za ; passe --require-aot, qui échoue
+ *                       # si FrozenMiniSearch n'est pas compilé depuis sa source typée
+ *   node scripts/aot/build.js   # même build, sans exiger la source typée
  *
  * - `--trim --trim-locales=fr` : retire les API non utilisées ; `localeCompare(…, 'fr')`
  *   a besoin d'Intl avec la locale fr.
