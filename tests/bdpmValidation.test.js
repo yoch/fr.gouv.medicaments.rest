@@ -2,6 +2,7 @@
 
 const fs = require('node:fs');
 const os = require('node:os');
+const { EventEmitter } = require('node:events');
 const path = require('node:path');
 const request = require('supertest');
 
@@ -21,6 +22,7 @@ let loadData;
 let state;
 let app;
 let remoteText;
+let spawn;
 
 beforeEach(() => {
   jest.resetModules();
@@ -43,6 +45,7 @@ beforeEach(() => {
   });
   jest.spyOn(console, 'error').mockImplementation(() => {});
   jest.spyOn(console, 'log').mockImplementation(() => {});
+  spawn = jest.spyOn(require('node:child_process'), 'spawn');
   download = require('../src/services/dataDownloader').downloadDataIfNeeded;
   loadData = require('../src/services/dataLoader').loadData;
   state = require('../src/services/bdpm/state');
@@ -78,6 +81,39 @@ test('refuse le remplacement, signale le rejet et réessaie au cycle suivant', a
   await loadData();
   expect(state.corpus.conditions[0].condition).toBe('Corrigé');
   expect((await request(app).get('/health')).body.bdpm_warnings).toBeUndefined();
+});
+
+test('convertit un fichier Latin-1 en UTF-8 avant validation', async () => {
+  const text = '60234100\tComprimé pelliculé sécable à conserver à température ambiante';
+  remoteText = Buffer.from(text, 'latin1');
+  fs.unlinkSync(target);
+  await expect(download()).resolves.toEqual({ changed: true });
+  expect(fs.readFileSync(target, 'utf8')).toBe(text);
+  expect(fs.readdirSync(dir).some(name => name.includes('.part'))).toBe(false);
+});
+
+test('écarte une sortie partielle et conserve le fichier local si les deux essais échouent', async () => {
+  const metaPath = path.join(dir, 'meta.json');
+  const meta = JSON.parse(fs.readFileSync(metaPath));
+  delete meta[filename];
+  fs.writeFileSync(metaPath, JSON.stringify(meta));
+  remoteText = Buffer.from('60234100\tComprimé pelliculé sécable', 'latin1');
+
+  let allowFallback = false;
+  spawn.mockImplementation((command, args, { stdio }) => {
+    const success = allowFallback && args[1] === 'windows-1252';
+    const child = new EventEmitter();
+    fs.writeSync(stdio[1], success ? '60234100\tOK' : '60234100\tPartiel');
+    process.nextTick(() => child.emit('close', success ? 0 : 1, null));
+    return child;
+  });
+  await expect(download()).resolves.toEqual({ changed: false });
+  expect(fs.readFileSync(target, 'utf8')).toBe(files[filename]);
+  expect(fs.readdirSync(dir).some(name => name.includes('.part'))).toBe(false);
+
+  allowFallback = true;
+  await expect(download()).resolves.toEqual({ changed: true });
+  expect(fs.readFileSync(target, 'utf8')).toBe('60234100\tOK');
 });
 
 test('refuse un premier démarrage sans fichier indispensable valide', async () => {
