@@ -8,6 +8,7 @@
   "ignore": [
     "scripts/benchmark/*.js"
   ],
+  "ignoreBinaries": ["lint"],
   "ignoreFiles": [
     "src/routes/medicaments/disabled.js"
   ],

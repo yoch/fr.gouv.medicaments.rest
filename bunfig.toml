@@ -1,4 +1,4 @@
-# Configuration des outils Bun (`npm run lint`). Le serveur et Jest ne lisent pas ce fichier.
+# Configuration des outils Bun (`npm run lint:bun`). Le serveur et Jest ne lisent pas ce fichier.
 
 [lint.rules]
 # Bloquant en CI, sauf dans scripts/ (voir plus bas).

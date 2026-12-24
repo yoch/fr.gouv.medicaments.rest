@@ -120,13 +120,13 @@ Un test échoue si le fichier n'est pas à jour. La version de l'API n'y figure 
 npm test -- --runInBand
 npm run test:all
 npx knip
-npm run lint        # Bun 1.5 ou plus récent
+npm run lint:bun    # Bun 1.5 ou plus récent
 npm run test:bun    # Bun 1.5 ou plus récent
 ```
 
 `npm test` garde les tests lourds désactivés. `npm run test:all` charge les corpus et valide les contrats HTTP complets.
 
-`npm run test:bun` lance la suite de `npm test` sous Bun, le moteur de l'[exécutable compilé](docs/BUN_AOT.md) ; Jest sous Node reste la référence. `npm run lint` utilise le linter de Bun, réglé dans `bunfig.toml` : une variable inutilisée est une erreur, sauf dans `scripts/` où elle est seulement signalée.
+`npm run test:bun` lance la suite de `npm test` sous Bun, le moteur de l'[exécutable compilé](docs/BUN_AOT.md) ; Jest sous Node reste la référence. `npm run lint:bun` utilise le linter de Bun, réglé dans `bunfig.toml` : une variable inutilisée est une erreur, sauf dans `scripts/` où elle est seulement signalée.
 
 ## Attribution
 

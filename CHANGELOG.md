@@ -9,7 +9,7 @@ et ce projet adhère au [Semantic Versioning](https://semver.org/lang/fr/).
 
 ### Ajouté
 
-- `npm run lint` (linter de Bun 1.5, réglé dans `bunfig.toml`) et `npm run test:bun` (la suite Jest sous Bun, le moteur de l'exécutable compilé). Le job `aot-build` de l'intégration continue lance les deux. Jest sous Node reste la référence.
+- `npm run lint:bun` (linter de Bun 1.5, réglé dans `bunfig.toml`) et `npm run test:bun` (la suite Jest sous Bun, le moteur de l'exécutable compilé). Le job `aot-build` de l'intégration continue lance les deux. Jest sous Node reste la référence.
 
 ### Modifié
 

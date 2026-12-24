@@ -124,7 +124,7 @@ jobs:
         run: npm ci
 
       - name: Lint
-        run: npm run lint
+        run: npm run lint:bun
 
       - name: Run the fast test suites on Bun
         run: npm run test:bun
