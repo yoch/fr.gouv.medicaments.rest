@@ -24,10 +24,12 @@
     "audit:ansm-dispo": "node scripts/audit/compare-ansm-export-vs-bdpm-dispo.js",
     "audit:ansm-fiches": "node scripts/audit/probe-ansm-fiche-bot.js",
     "audit:ema-monitoring": "node scripts/audit/compare-ema-additional-monitoring-vs-bdpm.js",
+    "lint": "bun lint",
     "test": "jest",
     "test:serial": "jest --runInBand",
     "test:integration": "RUN_SLOW_TESTS=1 jest --runInBand tests/api.test.js tests/coherence.test.js tests/veterinaires.test.js",
-    "test:all": "RUN_SLOW_TESTS=1 jest --runInBand"
+    "test:all": "RUN_SLOW_TESTS=1 jest --runInBand",
+    "test:bun": "bun test --isolate tests"
   },
   "dependencies": {
     "@yoch/frozenminisearch": "^1.14.0",

@@ -27,6 +27,8 @@ Le script vérifie dans le metafile que `@yoch/frozenminisearch` est compilé de
 
 ## Vérifier
 
+`npm run test:bun` lance la suite Jest sous Bun, sans données ni build (`bun test --isolate`) : la CI le fait à chaque PR. `--isolate` est nécessaire, car des tests remplacent des modules. Le code testé n'est pas compilé en AOT : c'est le smoke test qui vérifie l'exécutable lui-même.
+
 ```bash
 DATA_DIR=/chemin/data VET_DATA_DIR=/chemin/data/veterinaires npm run smoke:aot
 ```

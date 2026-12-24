@@ -1,0 +1,12 @@
+# Configuration des outils Bun (`npm run lint`). Le serveur et Jest ne lisent pas ce fichier.
+
+[lint.rules]
+# Bloquant en CI, sauf dans scripts/ (voir plus bas).
+"no-unused-vars" = "error"
+# src/utils/textCleanup.js cible volontairement des caractères de contrôle.
+"no-control-regex" = "off"
+
+# Scripts ponctuels d'audit et de mesure : signalé, sans faire échouer la CI.
+[[lint.overrides]]
+files = ["scripts/**"]
+rules = { "no-unused-vars" = "warn" }
