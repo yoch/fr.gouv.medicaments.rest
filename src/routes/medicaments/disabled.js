@@ -11,6 +11,7 @@
  * Ne pas supprimer ce fichier sans discussion explicite.
  */
 
+// eslint-disable-next-line no-unused-vars -- réserve : utilisé par le bloc commenté ci-dessous
 const express = require('express');
 
 // const { listHandler } = require('./handlers');

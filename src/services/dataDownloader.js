@@ -42,6 +42,7 @@ const HTTP_HEADERS = {
  *   - HAS_LiensPageCT_bdpm.txt : URL distante distincte
  *     https://base-donnees-publique.medicaments.gouv.fr/download/file/HAS_LiensPageCT_bdpm.txt
  */
+// eslint-disable-next-line no-unused-vars -- réserve : voir la note ci-dessus
 const BDPM_DISABLED_FILES = ['CIS_InfoImportantes.txt', 'HAS_LiensPageCT_bdpm.txt'];
 
 async function checkAndConvertToUTF8(filepath) {

@@ -162,7 +162,7 @@ describeSlow('API Medicaments', () => {
             expect(res.text).toContain('CIS');
             expect(res.text).toContain('Substances:');
             expect(res.text).toContain('- Présentations (');
-            expect(res.text).toMatch(/\n  - /);
+            expect(res.text).toMatch(/\n {2}- /);
         });
 
         it('CIS search exposes match_via', async () => {

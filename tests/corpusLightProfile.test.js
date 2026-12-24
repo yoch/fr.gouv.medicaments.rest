@@ -1,13 +1,10 @@
 'use strict';
 
-const { Presentation, Composition } = require('../src/models/bdpm');
-const { MedicamentVet } = require('../src/models/vet');
 const {
   DOLIPRANE_8CP_TSV,
   DOLIPRANE_8CP_JSON,
   DOLIPRANE_CIP13
 } = require('./fixtures/cis-cip-samples');
-const { parsePresentationTsv, isPlausibleCip13 } = require('./helpers/bdpmPresentation');
 const {
   isCorpusLightProfile,
   presentationIndexFields,

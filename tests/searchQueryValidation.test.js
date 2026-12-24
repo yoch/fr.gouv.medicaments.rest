@@ -19,8 +19,7 @@ test.each([
   expect(response.body.error).toMatch(/chaîne unique/);
 });
 
-test.each(['/api/medicaments/search', '/api/medicaments/specialites', '/api/veterinaires/medicaments'])
-('borne les requêtes avant la recherche floue : %s', async (url) => {
+test.each(['/api/medicaments/search', '/api/medicaments/specialites', '/api/veterinaires/medicaments'])('borne les requêtes avant la recherche floue : %s', async (url) => {
   const response = await request(app).get(url).query({ q: 'a'.repeat(513) });
   expect(response.status).toBe(400);
   expect(response.body.error).toContain('512');
