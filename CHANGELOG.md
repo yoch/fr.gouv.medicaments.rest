@@ -7,6 +7,10 @@ et ce projet adhère au [Semantic Versioning](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+### Ajouté
+
+- `npm run lint:bun` (linter de Bun 1.5, réglé dans `bunfig.toml`) et `npm run test:bun` (la suite Jest sous Bun, le moteur de l'exécutable compilé). Le job `aot-build` de l'intégration continue lance les deux. Jest sous Node reste la référence.
+
 ### Modifié
 
 - Extraction de l'archive vétérinaire : 7-Zip vient du système. Sans `SEVEN_ZIP_PATH`, le serveur cherche `7za` puis `7zz` dans le `PATH` (paquet `7zip`), puis, sous Node seulement, se replie sur le `7za` 16.02 de `7zip-bin`. `npm run build:aot` ne copie plus ce `7za` dans `dist/` : l'hôte de l'exécutable installe le paquet `7zip` (`sudo apt install 7zip`) ou définit `SEVEN_ZIP_PATH`.

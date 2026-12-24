@@ -19,8 +19,7 @@ const index = FrozenMiniSearch.fromDocuments(rows, {
 });
 
 describe('searchKeyQualities', () => {
-  test.each(['alpha', 'alphe', 'alpha 1', '60000000', '3400000000001', 'introuvable', 'comprime'])
-  ('returns the key and quality of every ranked match, in corpus order, for %s', (query) => {
+  test.each(['alpha', 'alphe', 'alpha 1', '60000000', '3400000000001', 'introuvable', 'comprime'])('returns the key and quality of every ranked match, in corpus order, for %s', (query) => {
     const full = rankSearchResults(rows, index.search(query), query, spec)
       .sort((a, b) => a.rowIndex - b.rowIndex)
       .map((hit) => ({ cis: rows[hit.rowIndex].cis, match_quality: hit.match_quality }));
@@ -29,8 +28,7 @@ describe('searchKeyQualities', () => {
 });
 
 describe('searchRankedPage', () => {
-  test.each(['alpha', 'alphe', 'alpha 1', '60000000', '3400000000001', 'introuvable', 'comprime'])
-  ('preserves full quality/score ranking and exact totals for %s', (query) => {
+  test.each(['alpha', 'alphe', 'alpha 1', '60000000', '3400000000001', 'introuvable', 'comprime'])('preserves full quality/score ranking and exact totals for %s', (query) => {
     const full = rankSearchResults(rows, index.search(query), query, spec);
     for (const [page, limit] of [[1, 1], [1, 10], [2, 20], [4, 50], [1, 350], [400, 5], [-2, 999999]]) {
       const { offset, safeLimit } = parseListPaging(page, limit);
@@ -188,8 +186,7 @@ describe('searchRankedPage', () => {
     expect(actual.ranked).toEqual(expected.slice(0, 1));
   });
 
-  test.each([[undefined, index, 'alpha'], [rows, undefined, 'alpha'], [rows, index, '']])
-  ('returns an empty page when the corpus, index or query is absent', (corpus, engine, query) => {
+  test.each([[undefined, index, 'alpha'], [rows, undefined, 'alpha'], [rows, index, '']])('returns an empty page when the corpus, index or query is absent', (corpus, engine, query) => {
     expect(searchRankedPage(corpus, engine, query, spec, 1, 10)).toEqual({ total: 0, ranked: [] });
   });
 });

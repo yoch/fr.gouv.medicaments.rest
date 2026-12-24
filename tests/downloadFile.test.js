@@ -107,8 +107,10 @@ test('describeError expose la cause réseau masquée par « fetch failed »', as
   server.close();
   server = null;
   const error = await downloadFile(`${base}/f`, path.join(dir, 'out')).catch(e => e);
-  expect(error.message).toBe('fetch failed');
-  expect(describeError(error)).toMatch(/^fetch failed \(.*ECONNREFUSED/);
+  // Node range la cause dans `error.cause` ; Bun la met directement dans le message.
+  expect(describeError(error)).toMatch(
+    process.versions.bun ? /^ECONNREFUSED/ : /^fetch failed \(.*ECONNREFUSED/
+  );
 });
 
 test('un transfert lent mais actif n’est pas interrompu par le délai d’inactivité', async () => {

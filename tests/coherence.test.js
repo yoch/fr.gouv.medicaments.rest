@@ -16,7 +16,6 @@ describeSlow('API Coherence Tests', () => {
     }, 120000);
 
     const CLAMOXYL_CIS = '61155773';
-    const PARACETAMOL_COMPO_NAME = 'PARACÉTAMOL';
 
     describe('Relationship: Specialite -> Groupe Generique', () => {
         it('should return generic group info for a known genericable drug', async () => {

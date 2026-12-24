@@ -14,7 +14,6 @@
  */
 
 const {
-  searchKeyMatches,
   getSpecialiteByCis,
   getSpecialiteLabelByCis,
   getRelatedByCis,
@@ -1113,7 +1112,7 @@ function evaluateEntityCriteria(record, parsed, { useAliases = false } = {}) {
   return { boost, criteria_match: cm, criteria_status: cs, dosage_extra: dosageExtra, speciesMatched };
 }
 
-function buildEntitySignals(ref, record, meta, parsed, { mode, store }) {
+function buildEntitySignals(ref, record, meta, parsed, { mode }) {
   const { boost, criteria_match, criteria_status, dosage_extra, speciesMatched } = evaluateEntityCriteria(
     record,
     parsed,
@@ -1435,7 +1434,7 @@ function executeExperimentalSearchPage(
       continue;
     }
     const meta = matchesBySource[ref.source] && matchesBySource[ref.source].metaByKey[ref.key];
-    scored.push(buildEntitySignals(ref, record, meta, refParsed, { mode, store }));
+    scored.push(buildEntitySignals(ref, record, meta, refParsed, { mode }));
   }
 
   scored.sort(compareExperimentalRefs);
