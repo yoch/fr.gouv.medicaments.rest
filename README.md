@@ -104,6 +104,10 @@ Les téléchargements de données et les sondes distantes utilisent `fetch`. Le 
 
   Placée dans `.env`, `NODE_USE_ENV_PROXY` est **sans effet** : `--env-file` la charge trop tard. Cette prise en charge nécessite Node ≥ 22.21 ou ≥ 24 ; elle n'existe pas sous Node 20.
 
+### Derrière un proxy inverse
+
+Avec `ENABLE_RATE_LIMIT=true`, définir aussi `TRUST_PROXY`. Sinon, l'API ne voit que l'adresse du proxy et tous les clients partagent le même quota. `TRUST_PROXY=loopback` convient à un proxy installé sur la même machine ; sinon, indiquer son adresse, un CIDR ou le nombre de proxys. `true` est refusé, car chaque client pourrait alors choisir son adresse.
+
 ### Spécification OpenAPI
 
 La spec servie par `/api-docs` est pré-générée dans `src/openapi.generated.json` à partir des annotations JSDoc de `src/routes`. Après toute modification de ces annotations :

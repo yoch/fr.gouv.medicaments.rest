@@ -30,6 +30,20 @@ function parseReloadStrategy(raw) {
   return accepted.has(value) ? value : 'in-process';
 }
 
+/**
+ * Réglage `trust proxy` d'Express : false, un nombre de proxys, ou des adresses (`loopback`,
+ * CIDR) séparées par des virgules. `true` est refusé : tout client pourrait alors choisir son
+ * adresse dans X-Forwarded-For et échapper à la limitation de débit.
+ */
+function parseTrustProxy(raw) {
+  const value = String(raw ?? '').trim();
+  if (value === '' || value === 'false' || value === '0') return false;
+  if (value === 'true') {
+    throw new RangeError('TRUST_PROXY=true n\'est pas accepté : indiquer `loopback`, une adresse, un CIDR ou un nombre de proxys');
+  }
+  return /^\d+$/.test(value) ? Number(value) : value;
+}
+
 function parseSearchWarmupMode(raw) {
   const value = String(raw || 'legacy').toLowerCase().trim();
   const accepted = new Set(['legacy', 'structured', 'concepts']);
@@ -60,6 +74,7 @@ const config = Object.freeze({
   // Serveur
   port: parseInt(process.env.PORT, 10) || 3000,
   nodeEnv: process.env.NODE_ENV || 'development',
+  trustProxy: parseTrustProxy(process.env.TRUST_PROXY),
 
   // Cycle de vie / rechargement
   reloadStrategy: parseReloadStrategy(process.env.RELOAD_STRATEGY),

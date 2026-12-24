@@ -3,7 +3,8 @@
 const express = require('express');
 const cors = require('cors');
 const helmet = require('helmet');
-const rateLimit = require('express-rate-limit');
+const { rateLimit, MemoryStore } = require('express-rate-limit');
+const { STATUS_CODES } = require('http');
 const path = require('path');
 const swaggerUi = require('swagger-ui-express');
 
@@ -47,6 +48,17 @@ function healthHandler(req, res) {
   }
 }
 
+/**
+ * Sans ce gestionnaire, Express répond en HTML et journalise aussi les erreurs des clients.
+ * Le message de l'erreur n'est pas renvoyé : il peut contenir un chemin du serveur.
+ */
+function errorHandler(error, req, res, next) {
+  if (res.headersSent) return next(error);
+  const status = error?.status >= 400 && error.status < 500 ? error.status : 500;
+  if (status === 500) console.error(`Erreur non gérée sur ${req.method} ${req.path} :`, error);
+  res.status(status).json({ error: STATUS_CODES[status] });
+}
+
 function createApp() {
   const app = express();
   let store = null;
@@ -56,12 +68,13 @@ function createApp() {
     store = null;
   };
 
+  app.set('trust proxy', config.trustProxy);
   app.use(cors());
   app.use(express.json());
   app.use(helmet());
 
   if (config.enableRateLimit) {
-    store = new rateLimit.MemoryStore();
+    store = new MemoryStore();
     const limiter = rateLimit({
       store,
       windowMs: config.rateLimitWindowMs,
@@ -95,6 +108,8 @@ function createApp() {
   app.get('/config', (req, res) => {
     res.json(getRuntimeConfig());
   });
+
+  app.use(errorHandler);
 
   return app;
 }

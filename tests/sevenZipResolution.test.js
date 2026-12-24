@@ -73,4 +73,18 @@ describe('résolution de 7-Zip', () => {
     const { resolve7zip } = require('../src/services/vetDataDownloader');
     await expect(resolve7zip()).rejects.toThrow(/installer le paquet système 7zip/);
   });
+
+  it('interrompt une extraction bloquée', async () => {
+    process.env.SEVEN_ZIP_PATH = fakeBinary('bloque', '7za');
+    fs.writeFileSync(process.env.SEVEN_ZIP_PATH, '#!/bin/sh\nexec sleep 30\n');
+    const { extractArchive } = require('../src/services/vetDataDownloader');
+    await expect(extractArchive('archive.7z', dir, 200)).rejects.toThrow('7-Zip interrompu après 0.2 s');
+  });
+
+  it('garde l\'erreur de 7-Zip quand l\'extraction échoue d\'elle-même', async () => {
+    process.env.SEVEN_ZIP_PATH = fakeBinary('echec', '7za');
+    fs.writeFileSync(process.env.SEVEN_ZIP_PATH, '#!/bin/sh\necho "archive corrompue" >&2\nexit 2\n');
+    const { extractArchive } = require('../src/services/vetDataDownloader');
+    await expect(extractArchive('archive.7z', dir)).rejects.toThrow(/archive corrompue/);
+  });
 });

@@ -90,10 +90,17 @@ async function resolve7zip() {
   return bin;
 }
 
-async function extractArchive(archivePath, destDir) {
+// L'extraction prend quelques secondes. Sans délai, un 7-Zip bloqué suspendrait pour toujours
+// les mises à jour vétérinaires, puisqu'un seul cycle tourne à la fois.
+async function extractArchive(archivePath, destDir, timeoutMs = 5 * 60 * 1000) {
   const bin = await resolve7zip();
   await fs.ensureDir(destDir);
-  await execFileAsync(bin, ['x', '-y', `-o${destDir}`, archivePath]);
+  try {
+    await execFileAsync(bin, ['x', '-y', `-o${destDir}`, archivePath], { timeout: timeoutMs });
+  } catch (error) {
+    if (!error.killed) throw error;
+    throw new Error(`7-Zip interrompu après ${timeoutMs / 1000} s`, { cause: error });
+  }
 }
 
 async function processRemoteFile({ filename, url, metadata, extract = false }) {
@@ -228,6 +235,7 @@ module.exports = {
   VET_DATA_DIR,
   PRODUCTS_XML_NAME,
   DICT_XML_NAME,
+  extractArchive,
   findSystem7zip,
   resolve7zip
 };
