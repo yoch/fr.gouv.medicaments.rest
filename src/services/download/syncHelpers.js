@@ -20,10 +20,7 @@ const {
   discardBody,
   describeError
 } = require('../../utils/httpErrors');
-const {
-  fetchRemoteFingerprint,
-  remoteFingerprintUnchanged
-} = require('../../utils/remoteFileProbe');
+const { fetchRemoteFingerprint } = require('../../utils/remoteFileProbe');
 
 async function hashFile(filepath) {
   const hash = crypto.createHash('sha256');
@@ -128,10 +125,6 @@ async function probeRemote(url, { timeoutMs = 30000, userAgent } = {}) {
   }
 }
 
-function remoteUnchanged(previousFingerprint, newFingerprint) {
-  return remoteFingerprintUnchanged(previousFingerprint, newFingerprint);
-}
-
 /**
  * Marque un fichier comme vérifié à l'instant courant, en fusionnant des
  * champs optionnels (ex. fingerprint distant).
@@ -150,6 +143,5 @@ module.exports = {
   saveJsonMeta,
   downloadFile,
   probeRemote,
-  remoteUnchanged,
   touchChecked
 };
