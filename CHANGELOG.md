@@ -7,6 +7,8 @@ et ce projet adhère au [Semantic Versioning](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+## [1.10.0] - 2026-12-25
+
 ### Ajouté
 
 - Variable d'environnement `TRUST_PROXY` (désactivée par défaut) : derrière un proxy inverse, `ENABLE_RATE_LIMIT` compte les requêtes par client et non plus pour l'ensemble des clients. Valeurs : `loopback`, adresse, CIDR ou nombre de proxys ; `true` est refusé. Les requêtes au corps invalide comptent désormais aussi dans le quota.
@@ -329,7 +331,10 @@ et ce projet adhère au [Semantic Versioning](https://semver.org/lang/fr/).
 
 API REST sur la base BDPM (projet d’origine de Mathieu Vedie, puis fork et évolutions maintenues sur ce dépôt).
 
-[Non publié]: https://github.com/yoch/fr.gouv.medicaments.rest/compare/v1.8.0...HEAD
+[Non publié]: https://github.com/yoch/fr.gouv.medicaments.rest/compare/v1.10.0...HEAD
+[1.10.0]: https://github.com/yoch/fr.gouv.medicaments.rest/compare/v1.9.1...v1.10.0
+[1.9.1]: https://github.com/yoch/fr.gouv.medicaments.rest/compare/v1.9.0...v1.9.1
+[1.9.0]: https://github.com/yoch/fr.gouv.medicaments.rest/compare/v1.8.0...v1.9.0
 [1.8.0]: https://github.com/yoch/fr.gouv.medicaments.rest/compare/v1.7.3...v1.8.0
 [1.7.3]: https://github.com/yoch/fr.gouv.medicaments.rest/compare/v1.7.2...v1.7.3
 [1.7.2]: https://github.com/yoch/fr.gouv.medicaments.rest/compare/v1.7.1...v1.7.2
