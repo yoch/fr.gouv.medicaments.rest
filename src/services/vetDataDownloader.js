@@ -1,19 +1,18 @@
 const fs = require('fs-extra');
 const path = require('path');
-const os = require('os');
 const { execFile } = require('child_process');
 const { promisify } = require('util');
 const { shouldRecheckFile } = require('../utils/remoteFileProbe');
 const { describeError } = require('../utils/httpErrors');
 const config = require('../config');
 const { singleFlight } = require('../utils/singleFlight');
+const { checkVetFiles } = require('./vet/loadPipeline');
 const {
   hashFile,
   loadJsonMeta,
   saveJsonMeta,
   downloadFile,
   probeRemote,
-  remoteUnchanged,
   touchChecked
 } = require('./download/syncHelpers');
 
@@ -24,11 +23,16 @@ const META_FILE = path.join(VET_DATA_DIR, 'meta.json');
 const CHECK_INTERVAL_HOURS = config.vetCheckIntervalHours;
 
 const ARCHIVE_URL = 'https://pro.anses.fr/RCP/amm-vet-fr-v2-v.7z';
-const DICT_URL = 'https://pro.anses.fr/RCP/amm-vet-fr-v2-d.xml';
 
 const ARCHIVE_NAME = 'amm-vet-fr-v2-v.7z';
+// Noms dans l'archive, puis noms sous lesquels le chargement lit les fichiers.
+const ARCHIVE_PRODUCTS_NAME = 'amm-vet-fr-v2-v.xml';
+const ARCHIVE_DICT_NAME = 'amm-vet-fr-v2-d.xml';
 const PRODUCTS_XML_NAME = config.vetProductsFile;
 const DICT_XML_NAME = config.vetDictFile;
+
+const WORK_DIR_PREFIX = '.extraction-';
+const STALE_WORK_DIR_MS = 60 * 60 * 1000;
 
 const HTTP_HEADERS = {
   'User-Agent': 'Mozilla/5.0 (compatible; fr.gouv.medicaments.rest/1.1)'
@@ -91,123 +95,159 @@ async function resolve7zip() {
 }
 
 /**
- * Extrait dans un dossier temporaire, puis remplace les fichiers : une extraction interrompue
- * laisserait sinon un XML tronqué, que le chargement lirait sans erreur.
- *
  * L'extraction prend quelques secondes. Sans délai, un 7-Zip bloqué suspendrait pour toujours les
  * mises à jour vétérinaires, puisqu'un seul cycle tourne à la fois. SIGKILL, car un 7-Zip bloqué
  * dans une lecture survit à SIGTERM.
  */
 async function extractArchive(archivePath, destDir, timeoutMs = 5 * 60 * 1000) {
   const bin = await resolve7zip();
-  const tempDir = path.join(destDir, '.extraction');
-  await fs.emptyDir(tempDir);
   try {
-    await execFileAsync(bin, ['x', '-y', `-o${tempDir}`, archivePath], {
+    await execFileAsync(bin, ['x', '-y', `-o${destDir}`, archivePath], {
       timeout: timeoutMs,
       killSignal: 'SIGKILL'
     });
-    for (const name of await fs.readdir(tempDir)) {
-      await fs.rename(path.join(tempDir, name), path.join(destDir, name));
-    }
   } catch (error) {
     if (!error.killed) throw error;
     throw new Error(`7-Zip interrompu après ${timeoutMs / 1000} s`, { cause: error });
-  } finally {
-    await fs.remove(tempDir);
   }
 }
 
-async function processRemoteFile({ filename, url, metadata, extract = false }) {
-  const finalPath = path.join(VET_DATA_DIR, filename);
-  const tempPath = path.join(os.tmpdir(), `vet-${filename}`);
-  const fileMeta = metadata[filename] ?? {};
+/**
+ * Dossier de travail propre à chaque appel : deux serveurs peuvent partager le dossier de données.
+ * Il s'y trouve aussi, pour que les fichiers prêts soient mis en place par simple renommage.
+ */
+async function withWorkDir(task) {
+  for (const name of await fs.readdir(VET_DATA_DIR)) {
+    if (!name.startsWith(WORK_DIR_PREFIX)) continue;
+    // Laissé par un processus tué en plein travail. Un dossier récent peut encore servir.
+    const stale = path.join(VET_DATA_DIR, name);
+    const { mtimeMs } = await fs.stat(stale).catch(() => ({ mtimeMs: Date.now() }));
+    if (Date.now() - mtimeMs > STALE_WORK_DIR_MS) await fs.remove(stale);
+  }
+  const workDir = await fs.mkdtemp(path.join(VET_DATA_DIR, WORK_DIR_PREFIX));
+  try {
+    return await task(workDir);
+  } finally {
+    await fs.remove(workDir);
+  }
+}
 
-  if (!shouldRecheckFile(fileMeta, CHECK_INTERVAL_HOURS) && fs.existsSync(finalPath)) {
+/**
+ * Extrait l'archive et vérifie les deux XML avant de remplacer ceux en place : une archive que le
+ * chargement refuserait viderait sinon l'API vétérinaire jusqu'à la publication suivante.
+ */
+async function installArchive(archivePath, workDir) {
+  const extracted = path.join(workDir, 'extraction');
+  await extractArchive(archivePath, extracted);
+  const products = path.join(extracted, ARCHIVE_PRODUCTS_NAME);
+  const dict = path.join(extracted, ARCHIVE_DICT_NAME);
+  await checkVetFiles(products, dict);
+  await fs.rename(products, path.join(VET_DATA_DIR, PRODUCTS_XML_NAME));
+  await fs.rename(dict, path.join(VET_DATA_DIR, DICT_XML_NAME));
+}
+
+/** Installe l'archive de l'ANSES si elle a changé. Retourne true si les XML ont été remplacés. */
+async function updateArchive(metadata) {
+  const finalPath = path.join(VET_DATA_DIR, ARCHIVE_NAME);
+  const fileMeta = metadata[ARCHIVE_NAME] ?? {};
+  const present = fs.existsSync(finalPath);
+
+  if (present && !shouldRecheckFile(fileMeta, CHECK_INTERVAL_HOURS)) {
     console.log(
-      `✓ ${filename} (vétérinaire) vérifié récemment (< ${CHECK_INTERVAL_HOURS}h)`
+      `✓ ${ARCHIVE_NAME} (vétérinaire) vérifié récemment (< ${CHECK_INTERVAL_HOURS}h)`
     );
-    return { changed: false };
+    return false;
   }
 
   try {
-    const existingHash = fileMeta.hash;
-    if (existingHash && fs.existsSync(finalPath)) {
-      const localHash = await hashFile(finalPath);
-      if (localHash === existingHash) {
-        touchChecked(metadata, filename);
-        await saveJsonMeta(META_FILE, metadata, VET_DATA_DIR);
-        console.log(`✓ ${filename} (vétérinaire) inchangé (hash local identique)`);
-        return { changed: false };
-      }
-    }
-
-    const remoteFingerprint = await probeRemote(url, {
-      timeoutMs: 60000,
+    const intact = present && Boolean(fileMeta.hash) && (await hashFile(finalPath)) === fileMeta.hash;
+    const remote = await probeRemote(ARCHIVE_URL, {
+      timeoutMs: 30000,
       userAgent: HTTP_HEADERS['User-Agent']
     });
-    if (
-      remoteFingerprint &&
-      remoteUnchanged(fileMeta.remote, remoteFingerprint) &&
-      existingHash &&
-      fs.existsSync(finalPath)
-    ) {
-      touchChecked(metadata, filename, { remote: remoteFingerprint });
+    if (intact && !remote) {
+      // Le serveur n'écoute pas encore au premier appel : ne pas attendre aussi un téléchargement.
+      console.warn(`⚠ ${ARCHIVE_NAME} (vétérinaire) : l'ANSES ne répond pas, version locale conservée`);
+      return false;
+    }
+    // Un hash local identique ne dit rien sur une nouvelle version distante.
+    if (intact && remote.etag && remote.etag === fileMeta.remote?.etag) {
+      touchChecked(metadata, ARCHIVE_NAME, { remote });
       await saveJsonMeta(META_FILE, metadata, VET_DATA_DIR);
       console.log(
-        `✓ ${filename} (vétérinaire) inchangé (sonde distante, pas de téléchargement)`
+        `✓ ${ARCHIVE_NAME} (vétérinaire) inchangé (sonde distante, pas de téléchargement)`
       );
-      return { changed: false };
+      return false;
     }
 
-    // Vérifier 7za avant de télécharger : une archive enregistrée sans être extraite
-    // aurait un hash à jour et ne serait plus jamais extraite.
-    if (extract) await resolve7zip();
+    // Vérifier 7za avant de télécharger, pour ne pas télécharger en vain à chaque cycle.
+    await resolve7zip();
 
-    const fileHash = await downloadFile(url, tempPath, {
-      headers: HTTP_HEADERS,
-      timeoutMs: 120000
-    });
-
-    if (existingHash && fileHash === existingHash && fs.existsSync(finalPath)) {
-      await fs.remove(tempPath);
-      touchChecked(metadata, filename, {
-        remote: remoteFingerprint ?? fileMeta.remote
+    return await withWorkDir(async (workDir) => {
+      const tempPath = path.join(workDir, ARCHIVE_NAME);
+      const fileHash = await downloadFile(ARCHIVE_URL, tempPath, {
+        headers: HTTP_HEADERS,
+        timeoutMs: 120000
       });
+
+      if (intact && fileHash === fileMeta.hash) {
+        touchChecked(metadata, ARCHIVE_NAME, { remote });
+        await saveJsonMeta(META_FILE, metadata, VET_DATA_DIR);
+        console.log(`✓ ${ARCHIVE_NAME} (vétérinaire) inchangé (hash distant identique)`);
+        return false;
+      }
+
+      // L'archive locale n'est remplacée qu'ensuite : elle sert à réparer un XML manquant.
+      await installArchive(tempPath, workDir);
+      await fs.rename(tempPath, finalPath);
+
+      const now = new Date().toISOString();
+      metadata[ARCHIVE_NAME] = {
+        downloadedAt: now,
+        checkedAt: now,
+        hash: fileHash,
+        source: 'remote',
+        remote
+      };
+      delete metadata[DICT_XML_NAME];
       await saveJsonMeta(META_FILE, metadata, VET_DATA_DIR);
-      console.log(`✓ ${filename} (vétérinaire) inchangé (hash distant identique)`);
-      return { changed: false };
-    }
-
-    await fs.move(tempPath, finalPath, { overwrite: true });
-
-    // Extraire avant d'enregistrer le hash : si l'extraction échoue, le cycle suivant
-    // voit un hash différent et recommence au lieu de garder l'ancien XML.
-    if (extract) {
-      await extractArchive(finalPath, VET_DATA_DIR);
-      console.log(`✓ Archive vétérinaire extraite dans ${VET_DATA_DIR}`);
-    }
-
-    metadata[filename] = {
-      downloadedAt: new Date().toISOString(),
-      checkedAt: new Date().toISOString(),
-      hash: fileHash,
-      source: 'remote',
-      remote: remoteFingerprint ?? fileMeta.remote ?? null
-    };
-    await saveJsonMeta(META_FILE, metadata, VET_DATA_DIR);
-    console.log(`✓ ${filename} (vétérinaire) mis à jour`);
-
-    return { changed: true };
+      console.log(`✓ ${ARCHIVE_NAME} (vétérinaire) mis à jour`);
+      return true;
+    });
   } catch (error) {
-    console.error(`✗ Échec traitement ${filename} (vétérinaire):`, describeError(error));
-    await fs.remove(tempPath).catch(() => {});
-    if (!fs.existsSync(finalPath)) {
-      console.log(`Le fichier ${filename} n'existe pas localement et le téléchargement a échoué`);
+    console.error(`✗ Échec traitement ${ARCHIVE_NAME} (vétérinaire):`, describeError(error));
+    if (!present) {
+      console.log(`Le fichier ${ARCHIVE_NAME} n'existe pas localement et son installation a échoué`);
     } else {
-      console.log(`Conservation de la version locale de ${filename} (vétérinaire)`);
+      console.log(`Conservation de la version locale de ${ARCHIVE_NAME} (vétérinaire)`);
     }
-    return { changed: false };
+    return false;
+  }
+}
+
+/**
+ * Réinstalle l'archive locale si un XML manque, ou si le dictionnaire vient d'une version
+ * précédente. Celle-ci le téléchargeait à part, d'une adresse où l'ANSES ne le met plus à jour
+ * (janvier 2025), par-dessus celui de l'archive : des codes récents restaient sans libellé.
+ * Son entrée dans meta.json signale ce cas. Retourne true si les XML ont été remplacés.
+ */
+async function repairFromLocalArchive(metadata) {
+  const archivePath = path.join(VET_DATA_DIR, ARCHIVE_NAME);
+  const outdatedDict = Boolean(metadata[DICT_XML_NAME]);
+  const missing = [PRODUCTS_XML_NAME, DICT_XML_NAME].some((name) => !fs.existsSync(path.join(VET_DATA_DIR, name)));
+  if ((!outdatedDict && !missing) || !fs.existsSync(archivePath)) return false;
+
+  try {
+    await withWorkDir((workDir) => installArchive(archivePath, workDir));
+    console.log(`✓ Archive vétérinaire locale réinstallée dans ${VET_DATA_DIR}`);
+    if (outdatedDict) {
+      delete metadata[DICT_XML_NAME];
+      await saveJsonMeta(META_FILE, metadata, VET_DATA_DIR);
+    }
+    return true;
+  } catch (error) {
+    console.error('✗ Échec de la réinstallation de l\'archive vétérinaire locale :', describeError(error));
+    return false;
   }
 }
 
@@ -215,31 +255,13 @@ const downloadVetDataIfNeeded = singleFlight(downloadVetDataCycle);
 
 async function downloadVetDataCycle() {
   await fs.ensureDir(VET_DATA_DIR);
-  let metadata = await loadJsonMeta(META_FILE);
-  let changed = false;
+  const metadata = await loadJsonMeta(META_FILE);
+  const changed = (await updateArchive(metadata)) || (await repairFromLocalArchive(metadata));
 
-  const archiveResult = await processRemoteFile({
-    filename: ARCHIVE_NAME,
-    url: ARCHIVE_URL,
-    metadata,
-    extract: true
-  });
-  changed = changed || archiveResult.changed;
-  metadata = await loadJsonMeta(META_FILE);
-
-  const dictResult = await processRemoteFile({
-    filename: DICT_XML_NAME,
-    url: DICT_URL,
-    metadata,
-    extract: false
-  });
-  changed = changed || dictResult.changed;
-
-  const productsPath = path.join(VET_DATA_DIR, PRODUCTS_XML_NAME);
-  if (!fs.existsSync(productsPath)) {
-    console.warn(
-      `Fichier produits ${PRODUCTS_XML_NAME} absent après extraction — vérifier l'archive ${ARCHIVE_NAME}`
-    );
+  for (const name of [PRODUCTS_XML_NAME, DICT_XML_NAME]) {
+    if (!fs.existsSync(path.join(VET_DATA_DIR, name))) {
+      console.warn(`Fichier ${name} absent : données vétérinaires indisponibles`);
+    }
   }
 
   return { changed };

@@ -51,29 +51,6 @@ function normalizeFingerprint(response) {
   };
 }
 
-function remoteFingerprintUnchanged(stored, remote) {
-  if (!stored || !remote) return false;
-
-  if (stored.etag && remote.etag && stored.etag === remote.etag) {
-    return true;
-  }
-  if (
-    stored.lastModified &&
-    remote.lastModified &&
-    stored.lastModified === remote.lastModified
-  ) {
-    return true;
-  }
-  if (
-    stored.contentLength != null &&
-    remote.contentLength != null &&
-    stored.contentLength === remote.contentLength
-  ) {
-    return true;
-  }
-  return false;
-}
-
 function timeoutSignal(timeout) {
   const controller = new AbortController();
   const timer = setTimeout(
@@ -126,6 +103,5 @@ async function fetchRemoteFingerprint(url, { timeout = 30000, userAgent } = {}) 
 module.exports = {
   parseIntervalHours,
   shouldRecheckFile,
-  fetchRemoteFingerprint,
-  remoteFingerprintUnchanged
+  fetchRemoteFingerprint
 };

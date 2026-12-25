@@ -91,29 +91,6 @@ describe('résolution de 7-Zip', () => {
     expect(fs.existsSync(`${process.env.SEVEN_ZIP_PATH}.pret`)).toBe(true);
   });
 
-  it('garde les fichiers en place quand l\'extraction est interrompue', async () => {
-    const out = path.join(dir, 'veterinaires');
-    fs.mkdirSync(out);
-    fs.writeFileSync(path.join(out, 'produits.xml'), 'complet');
-    fakeExtractor('echo tronqué > "$out/produits.xml"\ntouch "$0.pret"\nexec sleep 4');
-    const { extractArchive } = require('../src/services/vetDataDownloader');
-    await expect(extractArchive('archive.7z', out, 1000)).rejects.toThrow(/interrompu/);
-    expect(fs.existsSync(`${process.env.SEVEN_ZIP_PATH}.pret`)).toBe(true);
-    expect(fs.readFileSync(path.join(out, 'produits.xml'), 'utf8')).toBe('complet');
-    expect(fs.readdirSync(out)).toEqual(['produits.xml']);
-  });
-
-  it('remplace les fichiers après une extraction réussie', async () => {
-    const out = path.join(dir, 'veterinaires');
-    fs.mkdirSync(out);
-    fs.writeFileSync(path.join(out, 'produits.xml'), 'ancien');
-    fakeExtractor('printf nouveau > "$out/produits.xml"\nprintf dico > "$out/dico.xml"');
-    const { extractArchive } = require('../src/services/vetDataDownloader');
-    await extractArchive('archive.7z', out);
-    expect(fs.readFileSync(path.join(out, 'produits.xml'), 'utf8')).toBe('nouveau');
-    expect(fs.readdirSync(out).sort()).toEqual(['dico.xml', 'produits.xml']);
-  });
-
   it('garde l\'erreur de 7-Zip quand l\'extraction échoue d\'elle-même', async () => {
     fakeExtractor('echo "archive corrompue" >&2\nexit 2');
     const { extractArchive } = require('../src/services/vetDataDownloader');

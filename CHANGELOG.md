@@ -12,10 +12,17 @@ et ce projet adhère au [Semantic Versioning](https://semver.org/lang/fr/).
 - Variable d'environnement `TRUST_PROXY` (désactivée par défaut) : derrière un proxy inverse, `ENABLE_RATE_LIMIT` compte les requêtes par client et non plus pour l'ensemble des clients. Valeurs : `loopback`, adresse, CIDR ou nombre de proxys ; `true` est refusé. Les requêtes au corps invalide comptent désormais aussi dans le quota.
 - `npm run lint:bun` (linter de Bun 1.5, réglé dans `bunfig.toml`) et `npm run test:bun` (la suite Jest sous Bun, le moteur de l'exécutable compilé). Le job `aot-build` de l'intégration continue lance les deux. Jest sous Node reste la référence.
 
+### Corrigé
+
+- Données vétérinaires : l'archive de l'ANSES est de nouveau mise à jour. Tant que le fichier local était intact, le serveur la déclarait inchangée sans interroger l'ANSES : les données restaient celles du premier téléchargement.
+- Données vétérinaires : le dictionnaire est celui de l'archive. Le serveur le remplaçait par un autre, téléchargé à part et figé à janvier 2025 : des codes récents restaient sans libellé (`"titulaire": "1659"`). Au premier démarrage, l'archive locale est réextraite pour rétablir le bon dictionnaire, ce qui demande un 7-Zip sur l'hôte de l'exécutable.
+- Données vétérinaires : une nouvelle archive n'est installée que si ses deux fichiers sont lisibles et non vides. Sinon, les données et l'archive en place sont gardées, l'erreur est journalisée et l'archive est réessayée au cycle suivant.
+- Données vétérinaires : le téléchargement et l'extraction se font dans un dossier de travail propre à chaque processus, dans le dossier de données. Deux serveurs de la même machine pouvaient se disputer un fichier commun de `/tmp`.
+
 ### Modifié
 
 - Le serveur renvoie les erreurs non gérées (JSON invalide, URL mal encodée, erreur interne) en JSON, `{"error": "Bad Request"}`, au lieu d'une page HTML, et ne journalise que les erreurs internes. `createApp()` ne change pas : une application hôte garde son propre gestionnaire.
-- L'extraction de l'archive vétérinaire est interrompue après 5 minutes. Un 7-Zip bloqué suspendait les mises à jour vétérinaires jusqu'au redémarrage. Les fichiers extraits ne remplacent les précédents qu'une fois l'extraction réussie.
+- L'extraction de l'archive vétérinaire est interrompue après 5 minutes. Un 7-Zip bloqué suspendait les mises à jour vétérinaires jusqu'au redémarrage.
 - `express-rate-limit` : l'import déprécié est remplacé.
 - Extraction de l'archive vétérinaire : 7-Zip vient du système. Sans `SEVEN_ZIP_PATH`, le serveur cherche `7za` puis `7zz` dans le `PATH` (paquet `7zip`), puis, sous Node seulement, se replie sur le `7za` 16.02 de `7zip-bin`. `npm run build:aot` ne copie plus ce `7za` dans `dist/` : l'hôte de l'exécutable installe le paquet `7zip` (`sudo apt install 7zip`) ou définit `SEVEN_ZIP_PATH`.
 - Dépendances de développement : `knip` 6.57.0.

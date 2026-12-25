@@ -30,7 +30,6 @@ describe('vetDataDownloader sans 7za', () => {
       saveJsonMeta,
       downloadFile,
       probeRemote: jest.fn(async () => null),
-      remoteUnchanged: jest.fn(() => false),
       touchChecked: jest.fn()
     }));
     jest.spyOn(console, 'error').mockImplementation(() => {});
