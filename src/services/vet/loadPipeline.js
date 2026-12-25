@@ -315,6 +315,30 @@ function clearLoadedData() {
   clearCorpus(corpus.presentations);
 }
 
+/**
+ * Lève une erreur si `loadVetData` refuserait ces fichiers ou n'en tirerait aucun produit.
+ * Ne touche pas aux données chargées.
+ */
+async function checkVetFiles(productsPath, dictPath) {
+  const dict = await parseDictionaryFromStream(dictPath);
+  if (!Object.values(dict).some((terms) => terms.size > 0)) {
+    throw new Error('Dictionnaire ANMV vide');
+  }
+  const dateJeu = extractDateJeuFromHeader(productsPath);
+  if (dateJeu && Number.isNaN(Date.parse(dateJeu))) {
+    throw new Error(`Date du jeu de données ANMV invalide: ${dateJeu}`);
+  }
+  let products = 0;
+  await streamMedicinalProducts(productsPath, (blockXml) => {
+    try {
+      if (parseProductBlock(blockXml, defaultProductParser)) products++;
+    } catch {
+      // Le chargement ignore un produit au XML invalide, et le signale.
+    }
+  });
+  if (products === 0) throw new Error('Aucun produit lisible dans le fichier ANMV');
+}
+
 const loadVetData = singleFlight(() => withInternPool('vet', loadVetDataGeneration));
 
 async function loadVetDataGeneration() {
@@ -402,6 +426,7 @@ async function loadVetDataGeneration() {
 }
 
 module.exports = {
+  checkVetFiles,
   loadVetData,
   normalizeNum
 };
