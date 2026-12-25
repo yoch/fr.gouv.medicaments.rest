@@ -90,16 +90,31 @@ async function resolve7zip() {
   return bin;
 }
 
-// L'extraction prend quelques secondes. Sans délai, un 7-Zip bloqué suspendrait pour toujours
-// les mises à jour vétérinaires, puisqu'un seul cycle tourne à la fois.
+/**
+ * Extrait dans un dossier temporaire, puis remplace les fichiers : une extraction interrompue
+ * laisserait sinon un XML tronqué, que le chargement lirait sans erreur.
+ *
+ * L'extraction prend quelques secondes. Sans délai, un 7-Zip bloqué suspendrait pour toujours les
+ * mises à jour vétérinaires, puisqu'un seul cycle tourne à la fois. SIGKILL, car un 7-Zip bloqué
+ * dans une lecture survit à SIGTERM.
+ */
 async function extractArchive(archivePath, destDir, timeoutMs = 5 * 60 * 1000) {
   const bin = await resolve7zip();
-  await fs.ensureDir(destDir);
+  const tempDir = path.join(destDir, '.extraction');
+  await fs.emptyDir(tempDir);
   try {
-    await execFileAsync(bin, ['x', '-y', `-o${destDir}`, archivePath], { timeout: timeoutMs });
+    await execFileAsync(bin, ['x', '-y', `-o${tempDir}`, archivePath], {
+      timeout: timeoutMs,
+      killSignal: 'SIGKILL'
+    });
+    for (const name of await fs.readdir(tempDir)) {
+      await fs.rename(path.join(tempDir, name), path.join(destDir, name));
+    }
   } catch (error) {
     if (!error.killed) throw error;
     throw new Error(`7-Zip interrompu après ${timeoutMs / 1000} s`, { cause: error });
+  } finally {
+    await fs.remove(tempDir);
   }
 }
 

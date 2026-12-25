@@ -31,15 +31,16 @@ function parseReloadStrategy(raw) {
 }
 
 /**
- * Réglage `trust proxy` d'Express : false, un nombre de proxys, ou des adresses (`loopback`,
- * CIDR) séparées par des virgules. `true` est refusé : tout client pourrait alors choisir son
- * adresse dans X-Forwarded-For et échapper à la limitation de débit.
+ * Réglage `trust proxy` d'Express : false, des adresses (`loopback`, CIDR) séparées par des
+ * virgules, ou un nombre de proxys. `true` est refusé : tout client pourrait alors choisir son
+ * adresse dans X-Forwarded-For et échapper à la limitation de débit. Un nombre a le même défaut
+ * si le port de l'API est joignable sans passer par le proxy.
  */
 function parseTrustProxy(raw) {
   const value = String(raw ?? '').trim();
   if (value === '' || value === 'false' || value === '0') return false;
   if (value === 'true') {
-    throw new RangeError('TRUST_PROXY=true n\'est pas accepté : indiquer `loopback`, une adresse, un CIDR ou un nombre de proxys');
+    throw new RangeError('TRUST_PROXY=true n\'est pas accepté : indiquer `loopback`, une adresse ou un CIDR');
   }
   return /^\d+$/.test(value) ? Number(value) : value;
 }

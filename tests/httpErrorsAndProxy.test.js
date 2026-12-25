@@ -10,7 +10,6 @@ describe('proxy inverse et erreurs HTTP', () => {
     app?.locals.dispose();
     app = null;
     process.env = { ...env };
-    jest.dontMock('../src/runtimeConfig');
     jest.restoreAllMocks();
     jest.resetModules();
   });
@@ -54,9 +53,38 @@ describe('proxy inverse et erreurs HTTP', () => {
     expect(() => createFreshApp({ TRUST_PROXY: raw })).toThrow();
   });
 
+  it('laisse une application hôte fixer trust proxy', async () => {
+    createFreshApp({ ENABLE_RATE_LIMIT: 'true', RATE_LIMIT_MAX: '10', TRUST_PROXY: '' });
+    const host = require('express')();
+    host.set('trust proxy', 'loopback');
+    host.use(app);
+    for (const ip of ['192.0.2.1', '192.0.2.2']) {
+      const res = await request(host).get('/config').set('X-Forwarded-For', ip);
+      expect(res.headers['ratelimit-remaining']).toBe('9');
+    }
+  });
+
+  it('laisse une application hôte traiter les erreurs', async () => {
+    const host = require('express')();
+    host.use(createFreshApp());
+    host.use((error, req, res, _next) => res.status(418).json({ hote: error.status }));
+    const res = await request(host).post('/health').set('Content-Type', 'application/json').send('{oops');
+    expect(res.status).toBe(418);
+    expect(res.body).toEqual({ hote: 400 });
+  });
+
+  it('compte aussi les requêtes au corps invalide', async () => {
+    createFreshApp({ ENABLE_RATE_LIMIT: 'true', RATE_LIMIT_MAX: '1' });
+    app.use(require('../src/app').errorHandler);
+    const send = () => request(app).post('/health').set('Content-Type', 'application/json').send('{oops');
+    expect((await send()).status).toBe(400);
+    expect((await send()).status).toBe(429);
+  });
+
   it('répond en JSON aux requêtes mal formées, sans les journaliser', async () => {
     const log = jest.spyOn(console, 'error').mockImplementation(() => {});
     createFreshApp();
+    app.use(require('../src/app').errorHandler);
     const badJson = await request(app).post('/health').set('Content-Type', 'application/json').send('{oops');
     const badUrl = await request(app).get('/api/medicaments/specialites/%E0%A4%A');
     for (const res of [badJson, badUrl]) {
@@ -66,15 +94,17 @@ describe('proxy inverse et erreurs HTTP', () => {
     expect(log).not.toHaveBeenCalled();
   });
 
-  it('journalise une erreur interne sans en renvoyer le détail', async () => {
+  // `%c` et `%d` sont des formats de console.error : le chemin ne doit pas en tenir lieu.
+  it.each(['/boum/x', '/boum/%c3%a9', '/boum/%d0%b0'])('journalise une erreur interne sur %j sans en renvoyer le détail', async (url) => {
     const log = jest.spyOn(console, 'error').mockImplementation(() => {});
-    jest.resetModules();
-    const failure = new Error('ENOENT /srv/secret');
-    jest.doMock('../src/runtimeConfig', () => ({ getRuntimeConfig() { throw failure; } }));
-    app = require('../src/app').createApp();
-    const res = await request(app).get('/config');
+    createFreshApp();
+    app.get('/boum/:id', () => { throw new Error('ENOENT /srv/secret'); });
+    app.use(require('../src/app').errorHandler);
+    const res = await request(app).get(url);
     expect(res.status).toBe(500);
     expect(res.body).toEqual({ error: 'Internal Server Error' });
-    expect(log).toHaveBeenCalledWith('Erreur non gérée sur GET /config :', failure);
+    const logged = require('util').format(...log.mock.calls[0]);
+    expect(logged).toContain(`GET ${url} :`);
+    expect(logged).toContain('ENOENT /srv/secret');
   });
 });

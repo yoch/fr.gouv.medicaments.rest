@@ -49,13 +49,16 @@ function healthHandler(req, res) {
 }
 
 /**
- * Sans ce gestionnaire, Express répond en HTML et journalise aussi les erreurs des clients.
- * Le message de l'erreur n'est pas renvoyé : il peut contenir un chemin du serveur.
+ * Réponse JSON aux erreurs non gérées. Installé par server.js et non par createApp() : une
+ * application qui utilise le paquet garde ainsi son propre gestionnaire.
+ *
+ * Sans lui, Express répond en HTML et journalise aussi les erreurs des clients. Le message de
+ * l'erreur n'est pas renvoyé : il peut contenir un chemin du serveur.
  */
 function errorHandler(error, req, res, next) {
   if (res.headersSent) return next(error);
   const status = error?.status >= 400 && error.status < 500 ? error.status : 500;
-  if (status === 500) console.error(`Erreur non gérée sur ${req.method} ${req.path} :`, error);
+  if (status === 500) console.error('Erreur non gérée sur %s %s :', req.method, req.path, error);
   res.status(status).json({ error: STATUS_CODES[status] });
 }
 
@@ -68,9 +71,9 @@ function createApp() {
     store = null;
   };
 
-  app.set('trust proxy', config.trustProxy);
+  // Même `false` remplacerait le réglage d'une application hôte (app.use(createApp())).
+  if (config.trustProxy !== false) app.set('trust proxy', config.trustProxy);
   app.use(cors());
-  app.use(express.json());
   app.use(helmet());
 
   if (config.enableRateLimit) {
@@ -91,6 +94,9 @@ function createApp() {
     app.use(limiter);
   }
 
+  // Après le limiteur, pour qu'un corps invalide compte aussi dans le quota.
+  app.use(express.json());
+
   app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpecs));
   app.get('/api-docs.json', (req, res) => {
     res.setHeader('Content-Type', 'application/json');
@@ -109,9 +115,7 @@ function createApp() {
     res.json(getRuntimeConfig());
   });
 
-  app.use(errorHandler);
-
   return app;
 }
 
-module.exports = { createApp };
+module.exports = { createApp, errorHandler };

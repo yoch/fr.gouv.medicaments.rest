@@ -95,6 +95,16 @@ describe('cycle de vie du serveur', () => {
     expect(loadVet).toHaveBeenCalledTimes(1);
   });
 
+  test('le serveur répond en JSON à une requête mal formée', async () => {
+    configure();
+    running = await require('../src/server').startServer();
+    const res = await fetch(`http://127.0.0.1:${running.server.address().port}/health`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{oops'
+    });
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: 'Bad Request' });
+  });
+
   test('stop() ferme le MemoryStore du rate limiter', async () => {
     configure({ enableRateLimit: true });
     const { MemoryStore } = require('express-rate-limit');

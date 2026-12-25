@@ -106,7 +106,7 @@ Les téléchargements de données et les sondes distantes utilisent `fetch`. Le 
 
 ### Derrière un proxy inverse
 
-Avec `ENABLE_RATE_LIMIT=true`, définir aussi `TRUST_PROXY`. Sinon, l'API ne voit que l'adresse du proxy et tous les clients partagent le même quota. `TRUST_PROXY=loopback` convient à un proxy installé sur la même machine ; sinon, indiquer son adresse, un CIDR ou le nombre de proxys. `true` est refusé, car chaque client pourrait alors choisir son adresse.
+Avec `ENABLE_RATE_LIMIT=true`, définir aussi `TRUST_PROXY`. Sinon, l'API ne voit que l'adresse du proxy et tous les clients partagent le même quota. `TRUST_PROXY=loopback` convient à un proxy installé sur la même machine ; sinon, indiquer son adresse ou un CIDR. `true` est refusé, car chaque client pourrait alors choisir son adresse et échapper au quota. Un nombre de proxys est accepté, mais il a le même défaut si le port de l'API est joignable directement ou si le nombre est trop grand.
 
 ### Spécification OpenAPI
 

@@ -9,13 +9,13 @@ et ce projet adhère au [Semantic Versioning](https://semver.org/lang/fr/).
 
 ### Ajouté
 
-- Variable d'environnement `TRUST_PROXY` (désactivée par défaut) : derrière un proxy inverse, `ENABLE_RATE_LIMIT` compte les requêtes par client et non plus pour l'ensemble des clients. Valeurs : `loopback`, adresse, CIDR ou nombre de proxys ; `true` est refusé.
+- Variable d'environnement `TRUST_PROXY` (désactivée par défaut) : derrière un proxy inverse, `ENABLE_RATE_LIMIT` compte les requêtes par client et non plus pour l'ensemble des clients. Valeurs : `loopback`, adresse, CIDR ou nombre de proxys ; `true` est refusé. Les requêtes au corps invalide comptent désormais aussi dans le quota.
 - `npm run lint:bun` (linter de Bun 1.5, réglé dans `bunfig.toml`) et `npm run test:bun` (la suite Jest sous Bun, le moteur de l'exécutable compilé). Le job `aot-build` de l'intégration continue lance les deux. Jest sous Node reste la référence.
 
 ### Modifié
 
-- Les erreurs non gérées (JSON invalide, URL mal encodée, erreur interne) sont renvoyées en JSON, `{"error": "Bad Request"}`, au lieu d'une page HTML. Seules les erreurs internes sont journalisées.
-- L'extraction de l'archive vétérinaire est interrompue après 5 minutes. Un 7-Zip bloqué suspendait les mises à jour vétérinaires jusqu'au redémarrage.
+- Le serveur renvoie les erreurs non gérées (JSON invalide, URL mal encodée, erreur interne) en JSON, `{"error": "Bad Request"}`, au lieu d'une page HTML, et ne journalise que les erreurs internes. `createApp()` ne change pas : une application hôte garde son propre gestionnaire.
+- L'extraction de l'archive vétérinaire est interrompue après 5 minutes. Un 7-Zip bloqué suspendait les mises à jour vétérinaires jusqu'au redémarrage. Les fichiers extraits ne remplacent les précédents qu'une fois l'extraction réussie.
 - `express-rate-limit` : l'import déprécié est remplacé.
 - Extraction de l'archive vétérinaire : 7-Zip vient du système. Sans `SEVEN_ZIP_PATH`, le serveur cherche `7za` puis `7zz` dans le `PATH` (paquet `7zip`), puis, sous Node seulement, se replie sur le `7za` 16.02 de `7zip-bin`. `npm run build:aot` ne copie plus ce `7za` dans `dist/` : l'hôte de l'exécutable installe le paquet `7zip` (`sudo apt install 7zip`) ou définit `SEVEN_ZIP_PATH`.
 - Dépendances de développement : `knip` 6.57.0.
