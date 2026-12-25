@@ -5,7 +5,7 @@ const { downloadDataIfNeeded } = require('./services/dataDownloader');
 const { downloadVetDataIfNeeded } = require('./services/vetDataDownloader');
 const { loadData } = require('./services/dataLoader');
 const { loadVetData } = require('./services/vetDataLoader');
-const { createApp } = require('./app');
+const { createApp, errorHandler } = require('./app');
 const { logMemoryUsage } = require('./utils/processMemory');
 const { singleFlight } = require('./utils/singleFlight');
 const { startPeriodicTask } = require('./utils/periodicTask');
@@ -94,6 +94,7 @@ const startServer = singleFlight(startServerOnce);
 async function startServerOnce() {
   if (runningServer) return runningServer;
   const app = createApp();
+  app.use(errorHandler);
   const deferredController = new AbortController();
   const tasks = [];
   let server;

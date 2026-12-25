@@ -3,7 +3,8 @@
 const express = require('express');
 const cors = require('cors');
 const helmet = require('helmet');
-const rateLimit = require('express-rate-limit');
+const { rateLimit, MemoryStore } = require('express-rate-limit');
+const { STATUS_CODES } = require('http');
 const path = require('path');
 const swaggerUi = require('swagger-ui-express');
 
@@ -47,6 +48,20 @@ function healthHandler(req, res) {
   }
 }
 
+/**
+ * Réponse JSON aux erreurs non gérées. Installé par server.js et non par createApp() : une
+ * application qui utilise le paquet garde ainsi son propre gestionnaire.
+ *
+ * Sans lui, Express répond en HTML et journalise aussi les erreurs des clients. Le message de
+ * l'erreur n'est pas renvoyé : il peut contenir un chemin du serveur.
+ */
+function errorHandler(error, req, res, next) {
+  if (res.headersSent) return next(error);
+  const status = error?.status >= 400 && error.status < 500 ? error.status : 500;
+  if (status === 500) console.error('Erreur non gérée sur %s %s :', req.method, req.path, error);
+  res.status(status).json({ error: STATUS_CODES[status] });
+}
+
 function createApp() {
   const app = express();
   let store = null;
@@ -56,12 +71,13 @@ function createApp() {
     store = null;
   };
 
+  // Même `false` remplacerait le réglage d'une application hôte (app.use(createApp())).
+  if (config.trustProxy !== false) app.set('trust proxy', config.trustProxy);
   app.use(cors());
-  app.use(express.json());
   app.use(helmet());
 
   if (config.enableRateLimit) {
-    store = new rateLimit.MemoryStore();
+    store = new MemoryStore();
     const limiter = rateLimit({
       store,
       windowMs: config.rateLimitWindowMs,
@@ -77,6 +93,9 @@ function createApp() {
 
     app.use(limiter);
   }
+
+  // Après le limiteur, pour qu'un corps invalide compte aussi dans le quota.
+  app.use(express.json());
 
   app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpecs));
   app.get('/api-docs.json', (req, res) => {
@@ -99,4 +118,4 @@ function createApp() {
   return app;
 }
 
-module.exports = { createApp };
+module.exports = { createApp, errorHandler };
